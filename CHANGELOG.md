@@ -5,6 +5,10 @@ Neueste Version zuerst. Die ausführlichen Release-Notes je Version: [GitHub Rel
 
 ---
 
+## 0.7.2 · Dec 2026
+- 🇬🇧 Transparent, centered Self shield as app icon (Unraid) and browser tab icon (favicon); the old icon sat off-center.
+- 🇩🇪 Transparentes, mittig sitzendes Self-Schild als App-Symbol (Unraid) und Tab-Symbol (Favicon); das alte Symbol saß außermittig.
+
 ## 0.7.1 · Oct 2026
 - 🇬🇧 Robustness fixes: the **primary video stream / media source** is picked reliably, invalid `PORT` / `SCAN_INTERVAL_HOURS` values fall back to defaults instead of crashing, usernames may contain a colon, **TheTVDB pagination** fixed, faster tag lookup in the detail view; the partial Emby write-back was reverted.
 - 🇩🇪 Robustheits-Fixes: der **primäre Video-Stream / die Medienquelle** wird zuverlässig gewählt, ungültige `PORT`-/`SCAN_INTERVAL_HOURS`-Werte fallen auf den Standard zurück statt abzustürzen, Benutzernamen dürfen einen Doppelpunkt enthalten, **TheTVDB-Seitenabruf** korrigiert, schnellere Tag-Abfrage im Detail; das Teil-Update beim Schreiben nach Emby wurde zurückgenommen.

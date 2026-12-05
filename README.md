@@ -6,7 +6,7 @@
 *Nur lesende Analyse-, Monitoring- &amp; Qualitätskontroll-Schicht für deine Mediathek — nie ein Medienserver, schreibt nie zurück.*
 
 [![Build](https://github.com/s3lfcod3r/selfmediahub/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/s3lfcod3r/selfmediahub/actions/workflows/docker-publish.yml)
-![Version](https://img.shields.io/badge/version-0.7.1-33A78C)
+![Version](https://img.shields.io/badge/version-0.7.2-33A78C)
 ![License](https://img.shields.io/badge/license-All%20rights%20reserved-8A9CAA)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-1F7763)
 ![Web](https://img.shields.io/badge/web-Jinja2%20%2B%20vanilla%20JS-43D3AD)
