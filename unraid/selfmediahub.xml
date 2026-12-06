@@ -15,7 +15,7 @@
   <License>Proprietary - free for private self-hosting, see project LICENSE</License>
   <ExtraSearchTerms>emby jellyfin plex media library overview analysis fsk age rating tmdb</ExtraSearchTerms>
   <Requires>An existing Emby, Jellyfin or Plex server (or local media folders). Sources are added in the web UI under Settings.</Requires>
-  <ExtraParams>--restart=unless-stopped</ExtraParams>
+  <ExtraParams>--restart=unless-stopped --security-opt=no-new-privileges</ExtraParams>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
   <DonateText>EN: Like the project? Support it on Ko-fi ☕ — DE: Gefällt dir das Projekt? Unterstütze es auf Ko-fi ☕</DonateText>

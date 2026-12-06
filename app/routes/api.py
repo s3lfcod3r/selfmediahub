@@ -3,9 +3,10 @@ import logging
 
 import requests
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 
 from .. import config, db
+from . import auth as auth_routes
 from ..services import (
     auth, completeness, coverage, episode_order, fsk,
     providers as providers_service, queries, rules,
@@ -20,6 +21,9 @@ logger = logging.getLogger("selfmediahub")
 # Emby im Docker-Netz - oft nicht direkt). 1 Tag Browser-Cache.
 _IMAGE_CACHE = "public, max-age=86400"
 _IMAGE_TIMEOUT = 20
+_IMAGE_MAX = 15 * 1024 * 1024
+# Nur Rasterformate; SVG kann Skripte enthalten.
+_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp", "image/gif", "image/avif", "image/bmp"}
 
 
 def _fail(exc: Exception):
@@ -55,21 +59,35 @@ def api_image(item_id: int):
 
     Loest das Problem, dass die Bild-URL (z.B. Emby im Docker-Netz) fuer den
     Browser nicht erreichbar ist. Es wird nur die zum Item gespeicherte URL
-    geladen - keine beliebigen Adressen (kein SSRF-Einfallstor).
+    geladen - keine beliebigen Adressen. Zusaetzlich: keine Weiterleitungen,
+    nur echte Bildformate (kein HTML/SVG, das im Browser Skripte ausfuehren
+    koennte) und eine Groessengrenze. Der Zugangsschluessel der Quelle geht als
+    Header mit und nur an die eigene Adresse der Quelle.
     """
-    rows = db.query("SELECT image_url FROM media_items WHERE id=?", (item_id,))
+    rows = db.query("SELECT image_url, source_ref FROM media_items WHERE id=?", (item_id,))
     url = rows[0]["image_url"] if rows else None
     if not url:
         raise HTTPException(status_code=404, detail="Kein Bild")
+    headers = sources_service.auth_headers_for(rows[0]["source_ref"], url)
     try:
-        resp = requests.get(url, timeout=_IMAGE_TIMEOUT)
-        resp.raise_for_status()
+        with requests.get(url, headers=headers, timeout=_IMAGE_TIMEOUT,
+                          allow_redirects=False, stream=True) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            if resp.status_code != 200 or ctype not in _IMAGE_TYPES:
+                raise HTTPException(status_code=502, detail="Bild konnte nicht geladen werden")
+            chunks, size = [], 0
+            for chunk in resp.iter_content(64 * 1024):
+                size += len(chunk)
+                if size > _IMAGE_MAX:
+                    raise HTTPException(status_code=502, detail="Bild zu gross")
+                chunks.append(chunk)
     except requests.RequestException:
         raise HTTPException(status_code=502, detail="Bild konnte nicht geladen werden")
     return Response(
-        content=resp.content,
-        media_type=resp.headers.get("Content-Type", "image/jpeg"),
-        headers={"Cache-Control": _IMAGE_CACHE},
+        content=b"".join(chunks),
+        media_type=ctype,
+        headers={"Cache-Control": _IMAGE_CACHE,
+                 "Content-Security-Policy": "default-src 'none'; sandbox"},
     )
 
 
@@ -227,13 +245,25 @@ async def api_account_password(request: Request):
     if len(new) < 8:
         raise HTTPException(status_code=400, detail="Neues Passwort zu kurz (min. 8 Zeichen)")
     auth.set_password(new)
-    return {"ok": True}
+    # Alle bisherigen Sitzungen beenden (auch ein evtl. abgegriffenes Cookie) und
+    # diesem Browser gleich eine neue ausstellen, damit er angemeldet bleibt.
+    auth.rotate_session_secret()
+    resp = JSONResponse({"ok": True})
+    auth_routes.set_session(resp, acc["username"], request)
+    return resp
 
 
 @router.post("/account/auth")
 async def api_account_auth(request: Request):
     d = await request.json()
-    auth.set_auth_enabled(bool(d.get("enabled")))
+    enabled = bool(d.get("enabled"))
+    if not enabled:
+        # Abschalten nur mit dem aktuellen Passwort - sonst koennte jeder, der kurz
+        # an einen angemeldeten Browser kommt, den Schutz dauerhaft entfernen.
+        acc = auth.get_account()
+        if not acc or not auth.verify_login(acc["username"], d.get("current") or ""):
+            raise HTTPException(status_code=400, detail="Aktuelles Passwort ist falsch")
+    auth.set_auth_enabled(enabled)
     return {"ok": True, "enabled": auth.auth_enabled()}
 
 

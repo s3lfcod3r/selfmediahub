@@ -9,12 +9,15 @@ wird, gehoert wieder root (genau das Muster, das auf Unraid-Shares regelmaessig
 Rechteprobleme macht).
 
 ``PUID``/``PGID`` folgen der Unraid-Konvention (Standard 99:100 = nobody:users).
-Schlaegt der Wechsel fehl, laeuft die Anwendung weiter - ein Container, der gar
-nicht mehr startet, waere das schlechtere Ergebnis. Der Fehlschlag wird
-protokolliert.
+Schlaegt der Wechsel fehl, startet die Anwendung NICHT (sie liefe sonst still als
+root). Wer das bewusst will, setzt ``SMH_ALLOW_ROOT=1``.
+
+Neue Dateien (Datenbank samt Schluesseln) sind nur fuer den App-Nutzer lesbar
+(umask 077).
 """
 import logging
 import os
+import sys
 
 logger = logging.getLogger("selfmediahub")
 
@@ -27,10 +30,20 @@ def _own_data_dir(path: str, uid: int, gid: int) -> None:
     os.chown(path, uid, gid)
     for root, dirs, files in os.walk(path):
         for name in dirs + files:
+            full = os.path.join(root, name)
             try:
-                os.chown(os.path.join(root, name), uid, gid)
+                # Symlinks selbst umhaengen, nie ihr Ziel (sonst koennte ein Link
+                # in /data eine beliebige Datei im Container uebereignen).
+                os.chown(full, uid, gid, follow_symlinks=False)
+                # Datenbank enthaelt Schluessel und Zugangsdaten -> nur Besitzer.
+                if name.startswith("selfmediahub.db") and not os.path.islink(full):
+                    os.chmod(full, 0o600)
             except OSError:
                 pass
+
+
+def _allow_root() -> bool:
+    return os.environ.get("SMH_ALLOW_ROOT", "0").strip().lower() in ("1", "true", "yes")
 
 
 def drop_privileges() -> None:
@@ -39,7 +52,10 @@ def drop_privileges() -> None:
     uid = int(os.environ.get("PUID", "99"))
     gid = int(os.environ.get("PGID", "100"))
     if uid == 0:
-        logger.warning("PUID=0 gesetzt - die Anwendung laeuft als root.")
+        if not _allow_root():
+            logger.error("PUID=0 ist gesetzt. Als root startet SelfMediaHub nur mit SMH_ALLOW_ROOT=1.")
+            sys.exit(1)
+        logger.warning("PUID=0 und SMH_ALLOW_ROOT=1 - die Anwendung laeuft als root.")
         return
     try:
         _own_data_dir(os.environ.get("DATA_DIR", "/data"), uid, gid)
@@ -48,12 +64,18 @@ def drop_privileges() -> None:
         os.setuid(uid)
         logger.info("Rechte abgegeben: laufe als %s:%s.", uid, gid)
     except OSError:
-        logger.exception("Rechtewechsel auf %s:%s fehlgeschlagen - laufe als root weiter.",
-                         uid, gid)
+        if _allow_root():
+            logger.exception("Rechtewechsel auf %s:%s fehlgeschlagen - laufe als root weiter "
+                             "(SMH_ALLOW_ROOT=1).", uid, gid)
+            return
+        logger.exception("Rechtewechsel auf %s:%s fehlgeschlagen - Start abgebrochen. "
+                         "PUID/PGID pruefen oder notfalls SMH_ALLOW_ROOT=1 setzen.", uid, gid)
+        sys.exit(1)
 
 
 if __name__ == "__main__":
     from .main import main
 
+    os.umask(0o077)
     drop_privileges()
     main()

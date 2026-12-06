@@ -5,7 +5,7 @@ import os
 logger = logging.getLogger("selfmediahub.config")
 
 APP_NAME = "SelfMediaHub"
-VERSION = "0.7.2"
+VERSION = "0.7.3"
 
 # GitHub-Repo fuer die Update-Pruefung (vergleicht mit dem neuesten Release).
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "s3lfcod3r/selfmediahub").strip()
@@ -19,7 +19,7 @@ DISABLE_AUTH = os.environ.get("SMH_DISABLE_AUTH", "0").strip() in ("1", "true", 
 COOKIE_SECURE = os.environ.get("SMH_COOKIE_SECURE", "0").strip() in ("1", "true", "yes")
 
 # Adressen von Reverse Proxys, deren X-Forwarded-For geglaubt werden darf
-# (kommagetrennt, z.B. SMH_TRUSTED_PROXIES=192.168.1.10). Ohne Eintrag zaehlt
+# (kommagetrennt, z.B. SMH_TRUSTED_PROXIES=172.17.0.1). Ohne Eintrag zaehlt
 # fuer die Anmelde-Bremse ausschliesslich die tatsaechliche Gegenstelle - sonst
 # koennte sich jeder mit einem selbst gesetzten Header darum herummogeln.
 TRUSTED_PROXIES = {p.strip() for p in os.environ.get("SMH_TRUSTED_PROXIES", "").split(",") if p.strip()}

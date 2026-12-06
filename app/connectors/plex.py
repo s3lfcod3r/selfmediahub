@@ -67,10 +67,13 @@ class PlexConnector(Connector):
         return [self._normalize(m, lib) for m in data.get("Metadata", [])]
 
     def _image_url(self, meta: dict) -> str:
-        thumb = meta.get("thumb")
-        if not thumb:
+        thumb = meta.get("thumb") or ""
+        # Nur Pfade auf dem eigenen Server: ein Wert wie "@fremd.example/x" machte
+        # aus base_url + thumb sonst eine Adresse bei einem fremden Host.
+        if not thumb.startswith("/") or thumb.startswith("//"):
             return ""
-        return f"{self.base_url}{thumb}?X-Plex-Token={self.token}"
+        # Token kommt beim Abruf als Header dazu (sources.auth_headers_for).
+        return f"{self.base_url}{thumb}"
 
     def _normalize(self, meta: dict, library_name: str) -> dict:
         is_series = meta.get("type") == "show"

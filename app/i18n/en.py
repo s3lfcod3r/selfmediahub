@@ -208,6 +208,7 @@ STRINGS = {
     "msg.password_changed": "Password changed",
     "msg.auth_on": "Sign-in enabled",
     "msg.auth_off": "Sign-in disabled",
+    "msg.auth_password_prompt": "Please enter your current password to disable sign-in:",
     "msg.auth_confirm": "Really disable sign-in?\n\nWithout sign-in your media management is reachable unprotected by anyone who can open the page.",
     "msg.fsk_on": "Age-rating check enabled",
     "msg.fsk_off": "Age-rating check disabled",

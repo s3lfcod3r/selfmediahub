@@ -159,6 +159,26 @@ def emby_connector():
     return connector_for("emby")
 
 
+def auth_headers_for(source_ref, url: str) -> dict:
+    """Zugangs-Header fuer einen Abruf (z.B. Cover) bei der Quelle ``source_ref``.
+
+    Der Schluessel wandert als Header statt in der Adresse (dort landete er in
+    Server- und Proxy-Logs) und nur, wenn ``url`` wirklich auf die eingetragene
+    Adresse der Quelle zeigt - nie an einen fremden Server."""
+    row = get_source(source_ref) if source_ref is not None else None
+    if not row:
+        return {}
+    base = (row["base_url"] or "").rstrip("/")
+    if not base or not (url or "").startswith(base + "/"):
+        return {}
+    secret = crypto.decrypt(row["secret"] or "")
+    if not secret:
+        return {}
+    if row["kind"] == "plex":
+        return {"X-Plex-Token": secret}
+    return {"X-Emby-Token": secret}
+
+
 # -- Test & Bibliotheken (fuer das UI) --------------------------------------
 def test_connection(source_id: int) -> None:
     """Verbindung der gespeicherten Quelle pruefen. Wirft bei Fehler."""

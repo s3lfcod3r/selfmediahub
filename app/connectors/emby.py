@@ -170,8 +170,8 @@ class EmbyConnector(Connector):
     def _image_url(self, item_id: str) -> str:
         return (
             f"{self.base_url}{self.prefix}/Items/{item_id}/Images/Primary"
-            f"?maxHeight={IMAGE_MAX_HEIGHT}&api_key={self.api_key}"
-        )
+            f"?maxHeight={IMAGE_MAX_HEIGHT}"
+        )  # Schluessel kommt beim Abruf als Header dazu (sources.auth_headers_for)
 
     def _normalize(self, it: dict, library_name: str) -> dict:
         item_id = it["Id"]

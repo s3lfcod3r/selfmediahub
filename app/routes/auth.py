@@ -4,7 +4,7 @@ import os
 from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from .. import config, i18n
@@ -56,10 +56,30 @@ def _ctx(request: Request, lang: str = None, **extra) -> dict:
     return base
 
 
+# Login-/Setup-Formulare sind winzig. Ohne Obergrenze koennte jemand ohne
+# Anmeldung riesige Anfragen schicken und den Speicher fuellen.
+_FORM_MAX = 16 * 1024
+
+
+class _FormTooLarge(Exception):
+    pass
+
+
 async def _form(request: Request) -> dict:
-    """Formular-Body (application/x-www-form-urlencoded) ohne python-multipart parsen."""
-    raw = (await request.body()).decode("utf-8")
+    """Formular-Body (application/x-www-form-urlencoded) ohne python-multipart
+    parsen - hoechstens _FORM_MAX Bytes, sonst _FormTooLarge."""
+    chunks, size = [], 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > _FORM_MAX:
+            raise _FormTooLarge()
+        chunks.append(chunk)
+    raw = b"".join(chunks).decode("utf-8", errors="replace")
     return {k: v[0] for k, v in parse_qs(raw, keep_blank_values=True).items()}
+
+
+def _too_large() -> PlainTextResponse:
+    return PlainTextResponse("Anfrage zu gross", status_code=413)
 
 
 def _secure_cookie(request: Request) -> bool:
@@ -82,7 +102,7 @@ def _secure_cookie(request: Request) -> bool:
     return fwd == "https" or request.url.scheme == "https"
 
 
-def _set_session(resp, username: str, request: Request) -> None:
+def set_session(resp, username: str, request: Request) -> None:
     resp.set_cookie(
         auth.SESSION_COOKIE, auth.make_session(username),
         max_age=auth._SESSION_MAX_AGE, httponly=True, samesite="lax", path="/",
@@ -102,7 +122,10 @@ def setup_form(request: Request):
 async def setup_submit(request: Request):
     if auth.account_exists():
         return RedirectResponse("/", status_code=303)
-    form = await _form(request)
+    try:
+        form = await _form(request)
+    except _FormTooLarge:
+        return _too_large()
     username = (form.get("username") or "").strip()
     pw = form.get("password") or ""
     pw2 = form.get("password2") or ""
@@ -125,7 +148,7 @@ async def setup_submit(request: Request):
     settings_service.save("general.ui_language", lang)
     logger.info("Konto angelegt: user=%s ip=%s", username, _client_ip(request))
     resp = RedirectResponse("/", status_code=303)
-    _set_session(resp, username, request)
+    set_session(resp, username, request)
     return resp
 
 
@@ -139,7 +162,10 @@ def login_form(request: Request):
 
 @router.post("/login")
 async def login_submit(request: Request):
-    form = await _form(request)
+    try:
+        form = await _form(request)
+    except _FormTooLarge:
+        return _too_large()
     username = (form.get("username") or "").strip()
     pw = form.get("password") or ""
     ip = _client_ip(request)
@@ -161,7 +187,7 @@ async def login_submit(request: Request):
         auth.reset_login_attempts(key)
         logger.info("Login erfolgreich: user=%s ip=%s", username, ip)
         resp = RedirectResponse("/", status_code=303)
-        _set_session(resp, username, request)
+        set_session(resp, username, request)
         return resp
     # Sicherheitsrelevant: fehlgeschlagene Versuche als WARNING (Passwort NIE loggen).
     auth.note_failed_login(key)
@@ -172,6 +198,13 @@ async def login_submit(request: Request):
 
 
 @router.get("/logout")
+def logout_get():
+    """Abmelden geht nur noch per POST (Knopf in der Kopfzeile). Ein einfacher
+    Link liesse sich von fremden Seiten ausloesen (z.B. als Bild eingebettet)."""
+    return RedirectResponse("/", status_code=303)
+
+
+@router.post("/logout")
 def logout(request: Request):
     logger.info("Logout: ip=%s", _client_ip(request))
     resp = RedirectResponse("/login", status_code=303)

@@ -435,11 +435,17 @@
     var authCb = $("authEnabled");
     if (authCb) {
       authCb.onchange = function () {
+        var body = { enabled: authCb.checked };
         if (!authCb.checked) {
           if (!window.confirm(T("msg.auth_confirm"))) { authCb.checked = true; return; }
+          // Abschalten nur mit dem aktuellen Passwort (prueft der Server).
+          var pw = window.prompt(T("msg.auth_password_prompt"));
+          if (!pw) { authCb.checked = true; return; }
+          body.current = pw;
         }
-        postJson("/api/account/auth", { enabled: authCb.checked },
-          T(authCb.checked ? "msg.auth_on" : "msg.auth_off"));
+        postJson("/api/account/auth", body,
+          T(authCb.checked ? "msg.auth_on" : "msg.auth_off"))
+          .then(function (j) { if (!j) { authCb.checked = !body.enabled; } });
       };
     }
 

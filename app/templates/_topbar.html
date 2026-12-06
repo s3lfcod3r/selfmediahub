@@ -22,7 +22,9 @@
     <div class="spacer"></div>
     {% if auth_active and account %}
     <span class="acct-chip" title="{{ t('topbar.logged_in') }}">{{ account.username }}</span>
-    <a class="btn btn-small" href="/logout" title="{{ t('topbar.logout') }}">{{ t('topbar.logout') }}</a>
+    <form method="post" action="/logout" class="logout-form">
+      <button type="submit" class="btn btn-small" title="{{ t('topbar.logout') }}">{{ t('topbar.logout') }}</button>
+    </form>
     {% endif %}
     <a class="btn btn-icon" href="https://ko-fi.com/s3lfcod3r" target="_blank" rel="noopener"
        title="{{ t('topbar.kofi') }}" aria-label="{{ t('topbar.kofi') }}" style="text-decoration:none">&#9749;</a>

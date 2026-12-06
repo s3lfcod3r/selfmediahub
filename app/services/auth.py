@@ -121,6 +121,14 @@ def _secret() -> bytes:
     return sec.encode("ascii")
 
 
+def rotate_session_secret() -> None:
+    """Neues Server-Secret: jede bisher ausgestellte Sitzung wird ungueltig.
+
+    Wird beim Passwortwechsel aufgerufen - ein abgegriffenes Cookie wuerde sonst
+    trotz neuem Passwort bis zu 30 Tage weiter gelten."""
+    db.set_meta("session_secret", secrets.token_hex(32))
+
+
 def _sign(payload: str) -> str:
     return hmac.new(_secret(), payload.encode("utf-8"), hashlib.sha256).hexdigest()
 

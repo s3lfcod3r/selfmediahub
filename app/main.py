@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse, RedirectResponse
 
 from . import config, db
 from .routes import api, auth as auth_routes, health, pages
+from .security import SecurityMiddleware
 from .services import (
     auth, completeness, episode_order, providers, scheduler, seasons, tvdb,
     updatecheck,
@@ -120,6 +121,9 @@ def _gate(request, to: str):
 
 
 app.add_middleware(AuthMiddleware)
+# Zuletzt hinzugefuegt = aeusserste Schicht: Herkunfts-Check und Header greifen
+# auch fuer Login-/Setup-Seiten und die Weiterleitungen der Login-Wand.
+app.add_middleware(SecurityMiddleware)
 
 _BASE = os.path.dirname(__file__)
 app.mount("/static", StaticFiles(directory=os.path.join(_BASE, "static")), name="static")

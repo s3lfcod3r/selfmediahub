@@ -595,6 +595,7 @@ table.list tr.changed td:first-child { box-shadow: inset 3px 0 0 var(--self-teal
 
 /* --- Buttons klein ------------------------------------------ */
 .btn-small { font-size: 12px; padding: 6px 10px; }
+.logout-form { display: inline-flex; margin: 0; }
 
 /* --- Karten / Formulare (Tags, Regeln) ---------------------- */
 .panel-card {

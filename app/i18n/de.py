@@ -213,6 +213,7 @@ STRINGS = {
     "msg.password_changed": "Passwort geändert",
     "msg.auth_on": "Anmeldung aktiviert",
     "msg.auth_off": "Anmeldung deaktiviert",
+    "msg.auth_password_prompt": "Zum Abschalten bitte dein aktuelles Passwort eingeben:",
     "msg.auth_confirm": "Anmeldung wirklich abschalten?\n\nOhne Anmeldung ist deine Medienverwaltung ungeschützt für jeden erreichbar, der die Seite aufrufen kann.",
     "msg.fsk_on": "FSK-Prüfung aktiviert",
     "msg.fsk_off": "FSK-Prüfung deaktiviert",
