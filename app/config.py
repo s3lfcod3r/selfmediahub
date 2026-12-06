@@ -5,7 +5,7 @@ import os
 logger = logging.getLogger("selfmediahub.config")
 
 APP_NAME = "SelfMediaHub"
-VERSION = "0.7.3"
+VERSION = "0.7.4"
 
 # GitHub-Repo fuer die Update-Pruefung (vergleicht mit dem neuesten Release).
 GITHUB_REPO = os.environ.get("GITHUB_REPO", "s3lfcod3r/selfmediahub").strip()
@@ -61,16 +61,11 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
 
 # --- Externe Metadaten -------------------------------------------------
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "").strip()
-# Eingebauter TheTVDB-Projekt-Key. Wird beim CI-Build in app/config_buildkey.py
-# geschrieben (nie im Repo, gitignored) und hier importiert; fehlt die Datei
-# (lokaler Bau), bleibt der Key leer. Eine ENV-Variable TVDB_API_KEY kann ihn
-# zusaetzlich ueberschreiben (z.B. fuer Tests).
-try:
-    from .config_buildkey import BUILTIN_TVDB_KEY as _BUILTIN_TVDB_KEY
-except ImportError:
-    _BUILTIN_TVDB_KEY = ""
-TVDB_API_KEY = (os.environ.get("TVDB_API_KEY", "").strip()
-                or (_BUILTIN_TVDB_KEY or "").strip())
+# TheTVDB-Key: wird in den Einstellungen (Metadaten-Dienste) eingetragen und
+# verschluesselt gespeichert. Diese ENV-Variable ist nur ein Rueckfall. Es wird
+# bewusst KEIN Key mehr ins Image eingebaut - aus einem oeffentlichen Image
+# kann ihn jeder auslesen.
+TVDB_API_KEY = os.environ.get("TVDB_API_KEY", "").strip()
 
 # --- Automatik & Benachrichtigung --------------------------------------
 # Hintergrund-Scan alle N Stunden (0 = aus).

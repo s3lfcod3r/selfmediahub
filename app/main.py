@@ -69,21 +69,22 @@ def _recompute_derived() -> None:
 
 
 def _log_tvdb_key() -> None:
-    """Beim Start protokollieren, ob ein TheTVDB-Projekt-Key vorhanden ist und ob
+    """Beim Start protokollieren, ob ein TheTVDB-Key vorhanden ist und ob
     er noch funktioniert (Rotations-Kontrolle). Der Key selbst wird NICHT geloggt
     - nur die letzten 4 Zeichen zur Wiedererkennung."""
     key = providers.api_key_for("tvdb")
     if not key:
-        logger.warning("Kein TheTVDB-Projekt-Key gefunden - TheTVDB-Anreicherung ist deaktiviert.")
+        logger.warning("Kein TheTVDB-Key hinterlegt - TheTVDB-Anreicherung ist aus "
+                       "(Einstellungen -> Metadaten-Dienste).")
         return
     try:
         ok, msg = tvdb.key_ok()
     except Exception as exc:  # noqa: BLE001 - Start darf nie am Key-Test scheitern
         ok, msg = False, str(exc)
     if ok:
-        logger.info("TheTVDB-Projekt-Key geladen (…%s) - Test: OK", key[-4:])
+        logger.info("TheTVDB-Key geladen (…%s) - Test: OK", key[-4:])
     else:
-        logger.error("TheTVDB-Projekt-Key geladen (…%s) - Test fehlgeschlagen (%s) - "
+        logger.error("TheTVDB-Key geladen (…%s) - Test fehlgeschlagen (%s) - "
                      "Key evtl. rotieren", key[-4:], msg)
 
 

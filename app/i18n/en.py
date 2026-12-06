@@ -119,7 +119,7 @@ STRINGS = {
 
     # -- Settings: metadata --
     "settings.metadata.title": "Metadata services",
-    "settings.metadata.intro": "Two metadata services. The API key is stored <strong>encrypted</strong>. The order is fixed: for <strong>series/anime TheTVDB first</strong> (better episode counts), for <strong>movies TMDb first</strong> - the other one acts as fallback. Off by default: switch on and enter the API key to use.",
+    "settings.metadata.intro": "Two metadata services. The API key is stored <strong>encrypted</strong>. The order is fixed: for <strong>series/anime TheTVDB first</strong> (better episode counts), for <strong>movies TMDb first</strong> - the other one acts as fallback. Off by default: switch on and enter your own API key (free at themoviedb.org or thetvdb.com).",
     "settings.metadata.loading": "Loading services …",
     # -- Metadata services (list + modal) --
     "providers.add": "Add service",
@@ -135,6 +135,7 @@ STRINGS = {
     "providers.mt.anime": "Anime",
     "providers.active": "active",
     "providers.role.tmdb": "Movies + ratings",
+    "providers.role.tvdb": "Series + episodes",
     "providers.enabled_on": "Service enabled",
     "providers.enabled_off": "Service disabled",
     "providers.empty": "No metadata service yet. Start via „+ Add service“ in the top right.",

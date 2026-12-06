@@ -5,6 +5,10 @@ Neueste Version zuerst. Die ausführlichen Release-Notes je Version: [GitHub Rel
 
 ---
 
+## 0.7.4 · Dec 2026 🔒
+- 🇬🇧 The TheTVDB key is **no longer built into the image** (anyone could read it there). Enter your own free key under **Settings → Metadata services**; `TVDB_API_KEY` still works as a fallback.
+- 🇩🇪 Der TheTVDB-Schlüssel ist **nicht mehr ins Image eingebaut** (dort konnte ihn jeder auslesen). Eigenen kostenlosen Key unter **Einstellungen → Metadaten-Dienste** eintragen; `TVDB_API_KEY` funktioniert weiter als Rückfall.
+
 ## 0.7.3 · Dec 2026 🔒
 - 🇬🇧 Security update: changing requests from **foreign websites are blocked** (also with sign-in off), **security headers** (CSP, no framing, nosniff), **password change ends all other sessions**, disabling sign-in **asks for the password**, sign-out only via button (POST), size limit for login requests, **cover proxy** accepts only real images without redirects and sends the server key as a header instead of in the URL, Plex cover paths checked, container **refuses to run as root** unless `SMH_ALLOW_ROOT=1`, database readable only by the app, healthcheck, indirect packages pinned.
 - 🇩🇪 Sicherheitsupdate: ändernde Anfragen von **fremden Webseiten werden abgelehnt** (auch bei abgeschalteter Anmeldung), **Sicherheits-Header** (CSP, kein Einbetten, nosniff), **Passwortwechsel beendet alle anderen Sitzungen**, Anmeldung abschalten **fragt nach dem Passwort**, Abmelden nur noch per Knopf (POST), Größenlimit für Anmelde-Anfragen, **Cover-Proxy** nimmt nur echte Bilder ohne Weiterleitung und schickt den Server-Schlüssel als Header statt in der Adresse, Plex-Coverpfade geprüft, Container **startet nicht mehr als root** (außer `SMH_ALLOW_ROOT=1`), Datenbank nur für die App lesbar, Healthcheck, indirekte Pakete fest.

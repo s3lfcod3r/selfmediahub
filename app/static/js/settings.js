@@ -269,7 +269,7 @@
   // ======================================================================
   var MP_FIELDS = {
     tmdb: { toggle: "mpTmdbEnabled", key: "mpTmdbKey", save: "mpTmdbSave" },
-    // TheTVDB ist fest integriert (Projekt-Key) - kein UI-Eintrag mehr.
+    tvdb: { toggle: "mpTvdbEnabled", key: "mpTvdbKey", save: "mpTvdbSave" },
   };
 
   function mpStatus(msg, type) {

@@ -6,7 +6,7 @@
 *Nur lesende Analyse-, Monitoring- &amp; Qualitätskontroll-Schicht für deine Mediathek — nie ein Medienserver, schreibt nie zurück.*
 
 [![Build](https://github.com/s3lfcod3r/selfmediahub/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/s3lfcod3r/selfmediahub/actions/workflows/docker-publish.yml)
-![Version](https://img.shields.io/badge/version-0.7.3-33A78C)
+![Version](https://img.shields.io/badge/version-0.7.4-33A78C)
 ![License](https://img.shields.io/badge/license-All%20rights%20reserved-8A9CAA)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-1F7763)
 ![Web](https://img.shields.io/badge/web-Jinja2%20%2B%20vanilla%20JS-43D3AD)
@@ -149,7 +149,7 @@ Environment variables (no common prefix; security switches start with `SMH_`).
 | Variable | Required | Default | Purpose |
 |---|---|---|---|
 | `TMDB_API_KEY` | – | – | themoviedb.org v3 — ratings, genres, completeness. Empty = these features off. |
-| `TVDB_API_KEY` | – | built-in key | Overrides the TheTVDB project key embedded at CI build time (e.g. for tests) |
+| `TVDB_API_KEY` | – | – | Optional fallback TheTVDB key; normally entered in the UI under Settings → Metadata services |
 | `SCAN_INTERVAL_HOURS` | – | `0` | Background scan every N hours (`0` = off) |
 | `NOTIFY_WEBHOOK_URL` | – | – | JSON webhook for notifications (Discord / ntfy / Apprise). Empty = off. |
 | `ALLOW_EMBY_WRITE` | – | `0` | `1` = write FSK ratings back to Emby (read-only by default) |
@@ -361,7 +361,7 @@ Umgebungsvariablen (kein gemeinsames Präfix; Sicherheits-Schalter beginnen mit 
 | Variable | Pflicht | Standard | Zweck |
 |---|---|---|---|
 | `TMDB_API_KEY` | – | – | themoviedb.org v3 — Freigaben, Genres, Vollständigkeit. Leer = diese Funktionen aus. |
-| `TVDB_API_KEY` | – | eingebauter Key | Überschreibt den beim CI-Build eingebetteten TheTVDB-Projekt-Key (z. B. für Tests) |
+| `TVDB_API_KEY` | – | – | Optionaler Rückfall-Key für TheTVDB; normalerweise in den Einstellungen → Metadaten-Dienste eintragen |
 | `SCAN_INTERVAL_HOURS` | – | `0` | Hintergrund-Scan alle N Stunden (`0` = aus) |
 | `NOTIFY_WEBHOOK_URL` | – | – | JSON-Webhook für Benachrichtigungen (Discord / ntfy / Apprise). Leer = aus. |
 | `ALLOW_EMBY_WRITE` | – | `0` | `1` = FSK-Freigaben nach Emby schreiben (Standard: nur lesend) |
