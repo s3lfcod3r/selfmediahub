@@ -1,5 +1,10 @@
 FROM python:3.12-slim
 
+# Debian-Basis aktuell halten: OS-Pakete mit bekannten CVEs (glibc, openssl, sqlite, util-linux ...) mit jedem Build einspielen. Lists werden im selben Layer wieder geloescht.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /srv
 
 COPY requirements.txt .
