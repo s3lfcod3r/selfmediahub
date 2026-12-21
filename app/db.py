@@ -2,6 +2,7 @@
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
 
 from . import config
 
@@ -152,6 +153,15 @@ CREATE TABLE IF NOT EXISTS rules (
   created_at TEXT
 );
 
+-- Ausgegebene Sitzungen (Server-Seite): pro Login eine zufaellige Nonce im
+-- Token. Logout loescht die Zeile, damit ein abgegriffenes Cookie nicht mehr
+-- weiter gilt. Laeuft bei bestehenden Datenbanken automatisch mit (IF NOT EXISTS).
+CREATE TABLE IF NOT EXISTS sessions (
+  nonce      TEXT PRIMARY KEY,
+  username   TEXT NOT NULL,
+  created_ts INTEGER NOT NULL
+);
+
 -- Vom Benutzer als "passt so" bestätigte FSK-Fälle (überlebt Re-Sync).
 CREATE TABLE IF NOT EXISTS fsk_acks (
   source_kind TEXT,
@@ -201,12 +211,35 @@ def _ensure_dir() -> None:
         os.makedirs(directory, exist_ok=True)
 
 
-def get_conn() -> sqlite3.Connection:
+# Verbindungen werden ueber den Context-Manager bereitgestellt, der am Ende
+# IMMER schliesst. Der fruehere Rückgabewert einer rohen Verbindung wurde von
+# niemandem geschlossen (der sqlite3-Kontextmanager committet nur) - bei Dauerlauf
+# sammelten sich dadurch File-Descriptor bis zum GC an.
+_BUSY_TIMEOUT_MS = 10000
+
+
+@contextmanager
+def get_conn():
+    """Verbindung bereitstellen: PRAGMAs setzen, am Ende committen/rollen UND
+    schliessen. Nutzung unveraendert: ``with db.get_conn() as conn: ...``
+
+    WAL erlaubt Reads neben einem laufenden Write; busy_timeout laesst
+    gleichzeitige Writer (Sync-Threads + API) bis zu _BUSY_TIMEOUT_MS warten,
+    statt sofort mit 'database is locked' zu scheitern."""
     _ensure_dir()
-    conn = sqlite3.connect(config.DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys=ON")
-    return conn
+    conn = sqlite3.connect(config.DB_PATH, timeout=_BUSY_TIMEOUT_MS / 1000)
+    try:
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute(f"PRAGMA busy_timeout={_BUSY_TIMEOUT_MS}")
+        yield conn
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
 
 
 def _table_sql(conn: sqlite3.Connection, name: str) -> str:

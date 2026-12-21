@@ -32,10 +32,16 @@ class PlexConnector(Connector):
 
     def _get(self, path: str, params: dict = None):
         params = dict(params or {})
-        params["X-Plex-Token"] = self.token
+        # Token als Header statt als Query-Parameter - sonst landete er in
+        # Server-/Proxy-Logs (access.log, reverse-proxy-logs). Plex akzeptiert
+        # X-Plex-Token sowohl als Query-Parameter als auch als Header.
+        headers = {
+            "Accept": "application/json",
+            "X-Plex-Token": self.token,
+        }
         resp = requests.get(
             f"{self.base_url}{path}", params=params,
-            headers={"Accept": "application/json"}, timeout=TIMEOUT,
+            headers=headers, timeout=TIMEOUT,
         )
         resp.raise_for_status()
         return resp.json().get("MediaContainer", {})

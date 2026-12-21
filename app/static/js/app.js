@@ -4,9 +4,12 @@
   "use strict";
 
   var T = window.t || function (k) { return k; };
+  // Daten aus den JSON-DSV-Block-Elementen holen (common.js: smhJson) - kein
+  // Inline-Script mehr noetig, damit die CSP kein 'unsafe-inline' Bendroit.
+  var CFG = window.smhJson("data-config", {}) || {};
   var LOCALE = window.__LANG__ === "en" ? "en-GB" : "de-DE";
-  var ALL = window.__DATA__ || [];
-  var FSK_ON = window.__FSK_ENABLED__ !== false;   // FSK-Feature (nur UI); Standard an
+  var ALL = window.smhJson("data-items", []) || [];
+  var FSK_ON = CFG.fsk_enabled !== false;   // FSK-Feature (nur UI); Standard an
   var state = { view: "cover", q: "", library: "", type: "", rating: "", tag: "", complete: "",
                 res: "", codec: "", audioLang: "", subLang: "", sortKey: "sort_name", sortDir: 1 };
 
@@ -55,7 +58,7 @@
     chi: "🇨🇳", zho: "🇨🇳", zh: "🇨🇳", ara: "🇸🇦", ar: "🇸🇦" };
   function flag(c) { return FLAG[String(c || "").toLowerCase()] || null; }
 
-  function prefLang() { return window.__PRIMARY_LANG__ || "ger"; }
+  function prefLang() { return CFG.primary_lang || "ger"; }
 
   // Abdeckung (Prozent) -> 3 Zustaende fuer die Flagge
   function covState(pct) {
@@ -311,7 +314,7 @@
 
   function renderGrid(rows) {
     $("grid").innerHTML = rows.map(function (i) {
-      var editable = window.__ALLOW_WRITE__ && i.source_kind === "emby";
+      var editable = CFG.allow_write && i.source_kind === "emby";
       var hasRating = !!i.official_rating;
       // Cover zeigt den ROHEN Emby-Wert (kein Uebersetzen) - der Ist-Zustand der
       // Bibliothek. Die Umrechnung in die bevorzugte Rating-Art passiert nur auf
@@ -329,8 +332,7 @@
         : "";
       var res = i.resolution ? '<span class="qbadge res">' + esc(i.resolution) + "</span>" : "";
       var img = i.image_url
-        ? '<img loading="lazy" src="' + esc(i.image_url) + '" alt="" ' +
-          'onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' +
+        ? '<img loading="lazy" src="' + esc(i.image_url) + '" alt="" data-fallback>' +
           '<div class="noimg" style="display:none">' + esc(i.name) + "</div>"
         : '<div class="noimg">' + esc(i.name) + "</div>";
       var pref = prefLang();
@@ -355,6 +357,16 @@
         '<div class="y">' + (i.year || "") + "</div>" +
         (chips ? '<div class="chips">' + chips + "</div>" : "") + "</div></article>";
     }).join("");
+    // Cover-Fehler abfangen ohne Inline-onerror (CSP: kein 'unsafe-inline').
+    // Ein nicht ladbbares Bild wird ausgeblendet, der .noimg-Platzhalter
+    // (Titel) eingeblendet.
+    Array.prototype.forEach.call($("grid").querySelectorAll("img[data-fallback]"), function (im) {
+      im.addEventListener("error", function () {
+        im.style.display = "none";
+        var ph = im.nextElementSibling;
+        if (ph && ph.classList.contains("noimg")) { ph.style.display = "grid"; }
+      });
+    });
   }
 
   function cellValue(i, col) {
@@ -414,7 +426,7 @@
   function initSyncTooltip() {
     var btn = $("syncBtn");
     if (!btn) { return; }
-    var ls = window.__LASTSYNC__;
+    var ls = CFG.last_sync;
     var text = ls ? T("sync.last").replace("{date}", fmtDate(ls)) : T("sync.never");
     btn.title = text;
     var tip = document.createElement("div");

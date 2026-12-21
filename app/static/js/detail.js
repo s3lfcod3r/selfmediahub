@@ -5,6 +5,9 @@
   "use strict";
 
   var T = window.t || function (k) { return k; };
+  // fetch mit res.ok-Check (in common.js definiert) - API-Fehler werden als
+  // Exception mit der Servermeldung geworfen, nicht als {} durchgereicht.
+  var api = window.smhApi || function (u, o) { return fetch(u, o).then(function (r) { return r.json(); }); };
 
   // Sprach-Codes (inkl. Aliase) auf einen kanonischen Katalog-Key abbilden.
   var LANG_CANON = { ger: "ger", deu: "ger", de: "ger", eng: "eng", en: "eng",
@@ -169,7 +172,7 @@
     var i = d.item;
     var fskOn = window.__FSK_ENABLED__ !== false;   // FSK-Feature (nur UI); Standard an
     var poster = i.image_url
-      ? '<img class="modal-poster" src="' + esc(i.image_url) + '" alt="" onerror="this.style.visibility=\'hidden\'">'
+      ? '<img class="modal-poster" src="' + esc(i.image_url) + '" alt="" data-fallback>'
       : '<div class="modal-poster"></div>';
     var badges = [];
     if (fskOn) {
@@ -273,13 +276,16 @@
         (i.overview ? '<div class="overview">' + esc(i.overview) + "</div>" : "") +
         note + releaseBlock(d) + seasonSummary(d.season_summary, i) + eps + "</div>";
 
+    // Poster-Fehler abfangen ohne Inline-onerror (CSP: kein 'unsafe-inline').
+    var fb = document.querySelector("#modalPanel img[data-fallback]");
+    if (fb) { fb.addEventListener("error", function () { fb.style.visibility = "hidden"; }); }
+
     var ackB = document.getElementById("ackBtn");
     if (ackB) {
       ackB.onclick = function () {
         ackB.disabled = true;
-        fetch("/api/fsk/ack", { method: "POST", headers: { "Content-Type": "application/json" },
+        api("/api/fsk/ack", { method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ item_id: +ackB.getAttribute("data-id") }) })
-          .then(function (r) { return r.json(); })
           .then(function () {
             window.smhToast(T("detail.acked"), "ok");
             var box = ackB.closest(".fsk-ack-box"); if (box) { box.remove(); }
@@ -292,11 +298,10 @@
     if (os) {
       os.onchange = function () {
         os.disabled = true;
-        fetch("/api/items/" + os.getAttribute("data-id") + "/order", {
+        api("/api/items/" + os.getAttribute("data-id") + "/order", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ order: os.value })
-        }).then(function (r) { return r.json(); })
-          .then(function () {
+        }).then(function () {
             if (window.smhToast) { window.smhToast(T("detail.order_saved"), "ok"); }
             openDetail(+os.getAttribute("data-id"));
           })
@@ -319,8 +324,7 @@
     if (!id) { return; }
     document.getElementById("modalPanel").innerHTML = '<div class="modal-loading">' + esc(T("detail.loading")) + "</div>";
     document.getElementById("modal").classList.add("open");
-    fetch("/api/items/" + id + "/detail")
-      .then(function (r) { return r.json(); })
+    api("/api/items/" + id + "/detail")
       .then(renderDetail)
       .catch(function () {
         document.getElementById("modalPanel").innerHTML = '<div class="modal-loading">' + esc(T("detail.load_failed")) + "</div>";

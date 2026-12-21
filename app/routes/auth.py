@@ -206,7 +206,35 @@ def logout_get():
 
 @router.post("/logout")
 def logout(request: Request):
+    """Abmelden: Cookie loeschen UND serverseitige Nonce entfernen.
+
+    Ohne das zweite waere das Cookie fuer 30 Tage weiter gueltig, auch wenn der
+    Browser es verworfen hat - ein abgegriffenes Cookie ueberlebte den Logout.
+    """
+    token = request.cookies.get(auth.SESSION_COOKIE) or ""
+    nonce = _nonce_from_token(token)
+    if nonce:
+        auth.revoke_session_nonce(nonce)
     logger.info("Logout: ip=%s", _client_ip(request))
     resp = RedirectResponse("/login", status_code=303)
     resp.delete_cookie(auth.SESSION_COOKIE, path="/")
     return resp
+
+
+def _nonce_from_token(token: str) -> str:
+    """Nonce aus einem Sitzungs-Cookie extrahieren (ohne Signatur-Check).
+
+    Wird nur beim Logout gebraucht, um die richtige Zeile in ``sessions`` zu
+    finden. Bei einem ungueltigen/leeren Token kommt einfach "" zurueck - dann
+    wird nichts geloescht."""
+    if not token or "." not in token:
+        return ""
+    try:
+        payload_b64, _sig = token.rsplit(".", 1)
+        payload = auth._unb64(payload_b64).decode("utf-8")
+        parts = payload.rsplit(":", 2)
+        if len(parts) == 3:
+            return parts[2]
+    except Exception:
+        pass
+    return ""

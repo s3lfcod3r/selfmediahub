@@ -528,4 +528,5 @@ STRINGS = {
     "common.save": "Speichern",
     "common.failed": "Fehlgeschlagen",
     "common.delete": "Löschen",
+    "common.delete_confirm": "Wirklich löschen?",
 }

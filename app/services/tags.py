@@ -1,11 +1,26 @@
 """Eigenes Tag-System: anlegen, verwalten, Items zuordnen (manuell + automatisch)."""
+import re
 from datetime import datetime, timezone
 
 from .. import db
 
+# Hex-Farbe: #RRGGBB (6 Zeichen nach #). Streng, damit nichts Ungueltiges
+# in style="border-color:..." landet (CSS-Injection).
+_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+_DEFAULT_COLOR = "#33a78c"
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _validate_color(color: str) -> str:
+    """Prueft, ob die Farbe im Format #RRGGBB ist. Leerer Wert -> Default."""
+    if not color:
+        return _DEFAULT_COLOR
+    if not _COLOR_RE.match(color):
+        raise ValueError(f"Ungueltige Farbe: {color!r} (erwartet #RRGGBB)")
+    return color
 
 
 def list_tags() -> list:
@@ -14,7 +29,8 @@ def list_tags() -> list:
     )]
 
 
-def create_tag(name: str, color: str = "#33a78c", icon: str = "", priority: int = 100) -> int:
+def create_tag(name: str, color: str = _DEFAULT_COLOR, icon: str = "", priority: int = 100) -> int:
+    color = _validate_color(color)
     return db.execute(
         "INSERT INTO tags(name, color, icon, priority, created_at) VALUES(?,?,?,?,?)",
         (name.strip(), color, icon, priority, _now()),
@@ -22,6 +38,7 @@ def create_tag(name: str, color: str = "#33a78c", icon: str = "", priority: int 
 
 
 def update_tag(tag_id: int, name: str, color: str, icon: str, priority: int) -> None:
+    color = _validate_color(color)
     db.execute(
         "UPDATE tags SET name=?, color=?, icon=?, priority=? WHERE id=?",
         (name.strip(), color, icon, priority, tag_id),

@@ -2,7 +2,9 @@
 
 - Passwort: PBKDF2-HMAC-SHA256 (Standardbibliothek, keine Zusatz-Abhaengigkeit).
 - Sitzung: signiertes Cookie (HMAC-SHA256 mit einem in app_meta erzeugten
-  Server-Secret; das Passwort steckt NIE im Cookie).
+  Server-Secret; das Passwort steckt NIE im Cookie). Pro Login wird zusaetzlich
+  eine serverseitig registrierte Nonce ausgegeben, damit Logout und
+  Vorfallreaktion (abgegriffenes Cookie) wirksam sind.
 - Notausgang: ENV SMH_DISABLE_AUTH bruecken (siehe config.DISABLE_AUTH).
 
 Die API-Key-Verschluesselung kommt spaeter (Phase 4), wenn Quellen-Zugangsdaten
@@ -32,6 +34,41 @@ def _unb64(s: str) -> bytes:
 
 def _now_ts() -> int:
     return int(datetime.now(timezone.utc).timestamp())
+
+
+# -- Sitzungen (Server-Seite) ----------------------------------------------
+# Pro Login wird eine zufaellige Nonce erzeugt und in der Tabelle ``sessions``
+# abgelegt. Der Token traegt diese Nonce; ``verify_session`` prueft Signatur
+# UND ob die Nonce noch in der DB steht. Logout loescht die Zeile -> das Cookie
+# ist sofort ungueltig, auch wenn es vorher abgegriffen wurde.
+def issue_session_nonce(username: str) -> str:
+    nonce = secrets.token_urlsafe(24)
+    db.execute(
+        "INSERT INTO sessions(nonce, username, created_ts) VALUES(?, ?, ?)",
+        (nonce, username, _now_ts()),
+    )
+    return nonce
+
+
+def session_nonce_exists(nonce: str) -> bool:
+    if not nonce:
+        return False
+    return bool(db.query("SELECT 1 FROM sessions WHERE nonce=?", (nonce,)))
+
+
+def revoke_session_nonce(nonce: str) -> None:
+    if nonce:
+        db.execute("DELETE FROM sessions WHERE nonce=?", (nonce,))
+
+
+def revoke_all_sessions() -> None:
+    db.execute("DELETE FROM sessions")
+
+
+def _prune_old_sessions() -> None:
+    """Abgelaufene Sitzungen loeschen (verhindert unendliches Wachstum)."""
+    cutoff = _now_ts() - _SESSION_MAX_AGE
+    db.execute("DELETE FROM sessions WHERE created_ts < ?", (cutoff,))
 
 
 # -- Passwort ---------------------------------------------------------------
@@ -125,8 +162,10 @@ def rotate_session_secret() -> None:
     """Neues Server-Secret: jede bisher ausgestellte Sitzung wird ungueltig.
 
     Wird beim Passwortwechsel aufgerufen - ein abgegriffenes Cookie wuerde sonst
-    trotz neuem Passwort bis zu 30 Tage weiter gelten."""
+    trotz neuem Passwort bis zu 30 Tage weiter gelten. Zusaetzlich werden alle
+    serverseitigen Sitzungen (Nonce-Zeilen) entfernt."""
     db.set_meta("session_secret", secrets.token_hex(32))
+    revoke_all_sessions()
 
 
 def _sign(payload: str) -> str:
@@ -134,11 +173,22 @@ def _sign(payload: str) -> str:
 
 
 def make_session(username: str) -> str:
-    payload = f"{username}:{_now_ts()}"
+    """Erzeugt ein Sitzungs-Cookie mit serverseitig registrierter Nonce.
+
+    Das Payload hat die Form ``username:timestamp:nonce``. Die Nonce wird in
+    der Tabelle ``sessions`` abgelegt; ``verify_session`` prueft, ob sie noch
+    dort steht. Beim Logout wird die Zeile geloescht."""
+    nonce = issue_session_nonce(username)
+    payload = f"{username}:{_now_ts()}:{nonce}"
+    _prune_old_sessions()  # abgelaufene Sitzungen mitloeschen
     return _b64(payload.encode("utf-8")) + "." + _sign(payload)
 
 
 def verify_session(token: str) -> bool:
+    """Prueft Signatur, Ablauf und serverseitige Registrierung der Nonce.
+
+    Alte Tokens (ohne Nonce) werden abgelehnt - ein Upgrade auf diese Version
+    meldet damit alle bisher angemeldeten Browser einmal ab. Das ist gewollt."""
     if not token or "." not in token:
         return False
     try:
@@ -149,15 +199,22 @@ def verify_session(token: str) -> bool:
     if not hmac.compare_digest(_sign(payload), sig):
         return False
     try:
-        # rsplit auf das letzte ":" - der Timestamp enthaelt keinen ":"; ein
-        # ":" im Benutzername darf die Zerlegung daher nicht kaputt machen.
-        _username, issued = payload.rsplit(":", 1)
+        # Payload-Form: ``username:timestamp:nonce``. Der Username kann ein
+        # ":" enthalten, daher rsplit von rechts: nonce ist immer das letzte,
+        # issued das vorletzte Feld, der Rest ist der Username.
+        parts = payload.rsplit(":", 2)
+        if len(parts) != 3:
+            return False
+        _username, issued, nonce = parts
     except ValueError:
         return False
     if _now_ts() - int(issued) > _SESSION_MAX_AGE:
         return False
-    # Single-User: gueltige Signatur + nicht abgelaufen + Konto existiert = angemeldet.
-    # (Name im Token ist nur informativ - Umbenennen darf die Sitzung nicht killen.)
+    # Serverseitige Registrierung pruefen: Nonce muss in der DB stehen.
+    if not session_nonce_exists(nonce):
+        return False
+    # Single-User: gueltige Signatur + nicht abgelaufen + Nonce registriert +
+    # Konto existiert = angemeldet.
     return account_exists()
 
 

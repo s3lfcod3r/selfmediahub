@@ -93,7 +93,9 @@ def _emby_admin_uid(base_url: str, headers: dict) -> str:
     """Admin-User-Id des Servers ermitteln und je base_url cachen."""
     if base_url in _admin_uid_by_url:
         return _admin_uid_by_url[base_url]
-    users = requests.get(f"{base_url}/emby/Users", headers=headers, timeout=15).json()
+    resp = requests.get(f"{base_url}/emby/Users", headers=headers, timeout=15)
+    resp.raise_for_status()  # sonst .json() auf einer Fehlerseite -> unvollstaendig/leer
+    users = resp.json()
     uid = next((u["Id"] for u in users if u.get("Policy", {}).get("IsAdministrator")), None)
     if not uid:
         raise RuntimeError("Kein Emby-Admin gefunden")
@@ -117,9 +119,18 @@ def write_emby(source_ref: int, source_id: str, rating: str) -> None:
     base_url = (src["base_url"] or "").rstrip("/")
     headers = {"X-Emby-Token": crypto.decrypt(src["secret"] or "")}
     uid = _emby_admin_uid(base_url, headers)
-    full = requests.get(
+    resp = requests.get(
         f"{base_url}/emby/Users/{uid}/Items/{source_id}", headers=headers, timeout=15
-    ).json()
+    )
+    resp.raise_for_status()  # 404/500 mit JSON-Koerper sonst als "volles" Item fortgeschrieben
+    full = resp.json()
+    # Nur fortgeschrieben, wenn ueberhaupt ein echtes Item-Objekt zurueckkam. Ohne
+    # "Id" wuerde der POST unten ein halbes/leeres Objekt an Emby schicken und
+    # dort Metadaten ueberschreiben/verlieren.
+    if not isinstance(full, dict) or not full.get("Id"):
+        raise RuntimeError(
+            f"Emby lieferte kein gueltiges Item-Objekt fuer {source_id} "
+            f"(HTTP {resp.status_code}) - Zurueckschreiben abgebrochen.")
     full["OfficialRating"] = rating or None
     # Feld sperren, damit ein Emby-Metadaten-Refresh die Korrektur nicht ueberschreibt
     # (auch "Kein Rating" = leer + gesperrt). Vorhandene Sperren bleiben erhalten.
@@ -132,4 +143,4 @@ def write_emby(source_ref: int, source_id: str, rating: str) -> None:
         headers={**headers, "Content-Type": "application/json"},
         data=json.dumps(full), timeout=30,
     )
-    resp.raise_for_status()
+    resp.raise_for_status()  # Schreiben an Emby wirklich bestaetigt?

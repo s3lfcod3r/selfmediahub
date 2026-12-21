@@ -37,11 +37,7 @@
   <div class="fsk-table" id="fskList"></div>
 </main>
 
-<script>
-  window.__ITEMS__ = {{ items_json|safe }};
-  window.__RATING_ART__ = {{ rating_art|tojson }};
-  window.__RATING_TRANSLATE__ = {{ 'true' if rating_translate else 'false' }};
-  window.__ALLOW_WRITE__ = {{ 'true' if allow_write else 'false' }};
-</script>
+<script type="application/json" id="data-items">{{ items_json|safe }}</script>
+<script type="application/json" id="data-config">{"rating_art": {{ rating_art|tojson }}, "rating_translate": {{ 'true' if rating_translate else 'false' }}, "allow_write": {{ 'true' if allow_write else 'false' }}} </script>
 <script src="/static/js/fsk.js"></script>
 {% endblock %}

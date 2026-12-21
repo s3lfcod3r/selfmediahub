@@ -8,9 +8,13 @@
 (function () {
   "use strict";
   var T = window.t || function (k) { return k; };
+  // fetch mit res.ok-Check (in common.js definiert).
+  var api = window.smhApi || function (u, o) { return fetch(u, o).then(function (r) { return r.json(); }); };
   var $ = function (id) { return document.getElementById(id); };
-  var ITEMS = window.__ITEMS__ || [];
-  var CAN_WRITE = window.__ALLOW_WRITE__ === true;
+  // Daten aus den JSON-Block-Elementen (common.js: smhJson) - kein Inline-Script.
+  var CFG = window.smhJson("data-config", {}) || {};
+  var ITEMS = window.smhJson("data-items", []) || [];
+  var CAN_WRITE = CFG.allow_write === true;
   // Schreib-Stufen = deutsche FSK-Stufen (kanonisch "DE-<Alter>", VALID_RATINGS).
   var BUCKETS = [0, 6, 12, 16, 18];
   var state = { q: "", filter: "todo" };
@@ -122,11 +126,10 @@
   }
 
   function acceptDrift(id) {
-    fetch("/api/fsk/accept-drift", {
+    api("/api/fsk/accept-drift", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ item_id: id }),
     })
-      .then(function (r) { return r.json(); })
       .then(function () { window.smhToast(T("fskpage.accepted"), "ok"); location.reload(); })
       .catch(function (e) { window.smhToast(T("msg.failed_prefix") + e.message, "err"); });
   }
@@ -142,11 +145,10 @@
     if (!window.confirm(T("fskpage.confirm").replace("{n}", changes.length))) { return; }
     var btn = $("fskApply");
     btn.disabled = true;
-    fetch("/api/fsk/write-bulk", {
+    api("/api/fsk/write-bulk", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ changes: changes }),
     })
-      .then(function (r) { return r.json(); })
       .then(function (res) {
         var bad = res.errors && res.errors.length;
         window.smhToast(T("fskpage.written").replace("{n}", res.saved), bad ? "err" : "ok");
@@ -158,8 +160,7 @@
   function refreshLocks() {
     var btn = $("fskRefreshLocks");
     btn.disabled = true;
-    fetch("/api/fsk/refresh-locks", { method: "POST" })
-      .then(function (r) { return r.json(); })
+    api("/api/fsk/refresh-locks", { method: "POST" })
       .then(function (res) {
         window.smhToast(
           T("fskpage.locks_refreshed").replace("{n}", res.locked).replace("{c}", res.changed),

@@ -522,4 +522,5 @@ STRINGS = {
     "common.save": "Save",
     "common.failed": "Failed",
     "common.delete": "Delete",
+    "common.delete_confirm": "Really delete?",
 }

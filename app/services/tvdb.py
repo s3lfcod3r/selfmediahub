@@ -140,15 +140,26 @@ def _fetch_order(series_id, token: str, order: str, cache: dict):
     runtimes: list = []
     future: dict = {}          # Staffel -> fruehestes Zukunfts-Datum
     # TheTVDB-Paging ist 1-basiert (erste Seite = 1), nicht 0.
+    # Nur ein NATuerliches Ende (keine weitere Seite / leere Seite) zaehlt als
+    # vollstaendig. Bricht die Pagination vorher ab (Netzwerkfehler oder
+    # Seitenkappe), ware das Ergebnis unvollstaendig - ein solches darf weder
+    # gecacht noch als Soll-Struktur gespeichert werden, sonst entsteht eine
+    # falsch kleine "Soll-Zahl", gegen die completeness/seasons die Serie
+    # faelschlich als unvollstaendig bewerten (bis zum naechsten vollen Sync).
     page, pages = 1, 0
+    complete = False
     while pages < _MAX_EPISODE_PAGES:
         try:
             j = _get(f"/series/{series_id}/episodes/{_SEASONTYPE[order]}", token, {"page": page})
-        except requests.RequestException:
-            break
+        except requests.RequestException as exc:
+            logger.warning(
+                "TheTVDB-Episoden-Pagination abgebrochen (Serie %s, Reihenfolge %s, "
+                "Seite %d) - Teilergebnis wird verworfen: %s", series_id, order, page, exc)
+            return None
         data = j.get("data") or {}
         eps = data.get("episodes") or []
         if not eps:
+            complete = True  # leere Seite = natuerliches Ende
             break
         for ep in eps:
             sn = ep.get("seasonNumber")
@@ -165,8 +176,15 @@ def _fetch_order(series_id, token: str, order: str, cache: dict):
                 runtimes.append(rt)
         pages += 1
         if not (j.get("links") or {}).get("next"):
+            complete = True  # letzte Seite erreicht
             break
         page += 1
+    if not complete:
+        logger.warning(
+            "TheTVDB-Episoden-Pagination fuer Serie %s/%s an der Seitenkappe "
+            "(%d) abgebrochen - Teilergebnis wird nicht gespeichert.",
+            series_id, order, _MAX_EPISODE_PAGES)
+        return None
     # Nur Staffeln OHNE veroeffentlichte Folge sind wirklich "kommend".
     upcoming = sorted([sn, future[sn]] for sn in future if sn not in counts)
     if not counts:

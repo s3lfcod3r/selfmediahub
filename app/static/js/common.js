@@ -14,6 +14,35 @@
   }
   window.smhToast = toast;
 
+  // JSON-Datenblock aus dem DOM holen (type=application/json, id=...).
+  // Ersetzt die frueheren Inline-Script-Zuweisungen (window.__DATA__ = {...})
+  // und erlaubt damit eine CSP ohne 'unsafe-inline' in script-src.
+  window.smhJson = function (id, fallback) {
+    var el = document.getElementById(id);
+    if (!el) { return fallback; }
+    try {
+      return JSON.parse(el.textContent || "null");
+    } catch (e) {
+      return fallback;
+    }
+  };
+
+  // Einheitlicher fetch: prueft res.ok und wirft sonst mit der API-Fehlermeldung
+  // (detail) - sonst ware ein API-500 als {} geparst und die UI showed einen
+  // leeren Inhalt oder einen irrefuehrenden Erfolgs-Toast.
+  window.smhApi = function (url, opts) {
+    return fetch(url, opts).then(function (r) {
+      return r.json()
+        .catch(function () { return {}; })
+        .then(function (j) {
+          if (!r.ok) {
+            throw new Error((j && j.detail) || (T("common.failed") + " (" + r.status + ")"));
+          }
+          return j;
+        });
+    });
+  };
+
   function initTheme() {
     var saved = localStorage.getItem("smh-theme") || "dark";
     document.documentElement.setAttribute("data-theme", saved);
@@ -46,7 +75,7 @@
     return spin + (s.phase || T("sync.reading"));
   }
   function poll() {
-    fetch("/api/sync/status").then(function (r) { return r.json(); }).then(function (s) {
+    window.smhApi("/api/sync/status").then(function (s) {
       if (s.error) { stopSync(); toast(T("sync.sync_failed").replace("{error}", s.error), "err"); return; }
       if (!s.running) {
         clearInterval(pollTimer);
@@ -62,8 +91,7 @@
     var btn = document.getElementById("syncBtn");
     btn.disabled = true;
     setLabel('<span class="spin" style="display:inline-block">&#8635;</span> ' + T("sync.starting"));
-    fetch("/api/sync", { method: "POST" })
-      .then(function (r) { return r.json(); })
+    window.smhApi("/api/sync", { method: "POST" })
       .then(function () {
         clearInterval(pollTimer);
         pollTimer = setInterval(poll, 1500);

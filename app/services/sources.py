@@ -6,7 +6,9 @@ Zugangsdaten liegen verschluesselt (``crypto``). 4a: genau eine Quelle je Typ
 ``media_items.source_kind`` - so bleibt der Rest der Pipeline unveraendert.
 """
 import json
+import re
 from datetime import datetime, timezone
+from urllib.parse import urlparse
 
 from .. import db
 from ..connectors.emby import EmbyConnector
@@ -19,6 +21,40 @@ from . import crypto
 # bewusst entfernt (Phase 6) - wer nur Dateien hat, nutzt z.B. Jellyfin und verbindet das.
 KINDS = ("emby", "jellyfin", "plex")
 SERVER_KINDS = ("emby", "jellyfin", "plex")
+
+# SSRF-Schutz: base_url darf nur http/https sein und nicht auf interne Adressen
+# zeigen (127.0.0.1, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, ::1, localhost).
+_PRIVATE_IP_RE = re.compile(
+    r"^(127\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+    r"10\.\d{1,3}\.\d{1,3}\.\d{1,3}|"
+    r"172\.(1[6-9]|2[0-9]|3[01])\.\d{1,3}\.\d{1,3}|"
+    r"192\.168\.\d{1,3}\.\d{1,3}|"
+    r"::1|localhost)$",
+    re.IGNORECASE,
+)
+
+
+def _validate_base_url(url: str) -> str:
+    """Prueft, ob base_url ein gueltiger externer http/https-Endpoint ist.
+
+    SSRF-Schutz: blockt interne Adressen (127.0.0.1, 10.0.0.0/8, 172.16.0.0/12,
+    192.168.0.0/16, ::1, localhost) und forbietet alle Schemas ausser http/https.
+    Leerer String ist erlaubt (Quelle noch nicht konfiguriert)."""
+    if not url:
+        return ""
+    url = url.strip().rstrip("/")
+    try:
+        parsed = urlparse(url)
+    except Exception as exc:
+        raise ValueError(f"Ungueltige URL: {exc}")
+    if parsed.scheme not in ("http", "https"):
+        raise ValueError(f"Nur http/https erlaubt, nicht: {parsed.scheme}")
+    host = parsed.hostname or ""
+    if not host:
+        raise ValueError("Kein Host in der URL")
+    if _PRIVATE_IP_RE.match(host):
+        raise ValueError(f"Interne Adresse nicht erlaubt: {host}")
+    return url
 
 
 def _json_list(raw) -> list:
@@ -81,11 +117,12 @@ def create_source(kind: str, name: str = "", base_url: str = "", secret: str = "
                    local_paths=None, libraries=None, enabled: bool = True) -> int:
     if kind not in KINDS:
         raise ValueError(f"Unbekannter Quellentyp: {kind}")
+    base_url = _validate_base_url(base_url or "")
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     return db.execute(
         "INSERT INTO sources(kind, name, base_url, secret, local_paths, libraries, enabled, created_at) "
         "VALUES(?,?,?,?,?,?,?,?)",
-        (kind, (name or kind).strip(), (base_url or "").rstrip("/"),
+        (kind, (name or kind).strip(), base_url,
          crypto.encrypt(secret or ""), json.dumps(local_paths or []),
          json.dumps(libraries or []), 1 if enabled else 0, now),
     )
@@ -99,11 +136,12 @@ def update_source(source_id: int, name=None, base_url=None, secret=None,
     if not row:
         raise ValueError("Quelle nicht gefunden")
     new_secret = row["secret"] if not secret else crypto.encrypt(secret)
+    new_base_url = _validate_base_url(base_url) if base_url is not None else row["base_url"]
     db.execute(
         "UPDATE sources SET name=?, base_url=?, secret=?, local_paths=?, libraries=?, enabled=? WHERE id=?",
         (
             row["name"] if name is None else name.strip(),
-            row["base_url"] if base_url is None else base_url.rstrip("/"),
+            new_base_url,
             new_secret,
             row["local_paths"] if local_paths is None else json.dumps(local_paths),
             row["libraries"] if libraries is None else json.dumps(libraries),

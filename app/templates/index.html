@@ -78,12 +78,7 @@
 
 {% include '_modal.html' %}
 
-<script>
-  window.__DATA__ = {{ items_json | safe }};
-  window.__ALLOW_WRITE__ = {{ 'true' if allow_write else 'false' }};
-  window.__LASTSYNC__ = {{ (last_sync or "")|tojson }};
-  window.__FSK_ENABLED__ = {{ 'true' if settings['fsk.enabled'] else 'false' }};
-  window.__PRIMARY_LANG__ = {{ settings['display.primary_language']|tojson }};
-</script>
+<script type="application/json" id="data-items">{{ items_json | safe }}</script>
+<script type="application/json" id="data-config">{"allow_write": {{ 'true' if allow_write else 'false' }}, "last_sync": {{ (last_sync or "")|tojson }}, "fsk_enabled": {{ 'true' if settings['fsk.enabled'] else 'false' }}, "primary_lang": {{ settings['display.primary_language']|tojson }}} </script>
 <script src="/static/js/app.js"></script>
 {% endblock %}

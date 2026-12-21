@@ -61,6 +61,18 @@ LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").strip().upper()
 
 # --- Externe Metadaten -------------------------------------------------
 TMDB_API_KEY = os.environ.get("TMDB_API_KEY", "").strip()
+
+# --- Verschluesselungsschluessel fuer gespeicherte Zugangsdaten -------------
+# Bevorzugt AUSSERHALB des Daten-Volumes: wer nur die DB hat (Backup, Dump),
+# soll damit weder Zugangsdaten entsuesseln noch Sitzungen faelschen koennen.
+# 1. SMH_SECRET_FILE: Pfad zu einer Datei mit dem Fernet-Schluessel (z.B. per
+#    Volume gemountet, 0600). 2. SMH_SECRET_KEY: der Schluessel selbst als ENV.
+# Leer = Rueckfall auf den automatisch erzeugten Schluessel in der DB (wie bis
+# v0.7.4) - damit bleiben bestehende Installationen mit ihren verschluesselten
+# Tokens funktionsfaehig. Umsteigen: SMH_SECRET_KEY auf den in app_meta
+# (sources_crypto_key) gespeicherten Wert setzen und neu starten.
+SECRET_KEY_ENV = os.environ.get("SMH_SECRET_KEY", "").strip()
+SECRET_KEY_FILE = os.environ.get("SMH_SECRET_FILE", "").strip()
 # TheTVDB-Key: wird in den Einstellungen (Metadaten-Dienste) eingetragen und
 # verschluesselt gespeichert. Diese ENV-Variable ist nur ein Rueckfall. Es wird
 # bewusst KEIN Key mehr ins Image eingebaut - aus einem oeffentlichen Image

@@ -339,7 +339,7 @@ async def api_source_update(source_id: int, request: Request):
         )
         return {"ok": True}
     except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+        raise HTTPException(status_code=400, detail=str(exc))  # 400 statt 404: Validierungsfehler
 
 
 @router.delete("/sources/{source_id}")
