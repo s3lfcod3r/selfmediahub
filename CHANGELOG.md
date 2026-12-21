@@ -5,6 +5,10 @@ Neueste Version zuerst. Die ausführlichen Release-Notes je Version: [GitHub Rel
 
 ---
 
+## 0.7.5 · Dec 2026 🔒
+- 🇬🇧 **Security update (13 fixes):** Sessions revocable via server-side nonce (logout takes effect immediately), encryption key can be provided outside the database (`SMH_SECRET_KEY`/`SMH_SECRET_FILE`), SSRF protection for source URLs (internal addresses and non-HTTP schemes blocked), tag colours strictly validated, Plex token sent as a header instead of in the URL, Content Security Policy without `'unsafe-inline'` (all JavaScript externalised), Google Fonts self-hosted (no external requests), all frontend fetches check the response status, confirmation dialogs when deleting tags/rules.
+- 🇩🇪 **Sicherheitsupdate (13 Fixes):** Sitzungen sofort widerrufbar über serverseitige Nonce (Logout wirkt sofort), Verschlüsselungsschlüssel ausserhalb der Datenbank möglich (`SMH_SECRET_KEY`/`SMH_SECRET_FILE`), SSRF-Schutz für Quellen-Adressen (interne Adressen und Nicht-HTTP-Schemata blockiert), Tag-Farben strikt validiert, Plex-Token als Header statt in der URL, Content-Security-Policy ohne `'unsafe-inline'` (alles JavaScript ausgelagert), Google Fonts selbst gehostet (keine externen Abfragen), alle Frontend-Abrufe prüfen den Antwortstatus, Bestätigungsdialoge beim Löschen von Tags/Regeln.
+
 ## 0.7.4 · Dec 2026 🔒
 - 🇬🇧 The TheTVDB key is **no longer built into the image** (anyone could read it there). Enter your own free key under **Settings → Metadata services**; `TVDB_API_KEY` still works as a fallback.
 - 🇩🇪 Der TheTVDB-Schlüssel ist **nicht mehr ins Image eingebaut** (dort konnte ihn jeder auslesen). Eigenen kostenlosen Key unter **Einstellungen → Metadaten-Dienste** eintragen; `TVDB_API_KEY` funktioniert weiter als Rückfall.
