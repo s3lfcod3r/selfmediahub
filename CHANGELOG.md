@@ -5,6 +5,10 @@ Neueste Version zuerst. Die ausführlichen Release-Notes je Version: [GitHub Rel
 
 ---
 
+## 0.7.6 · Dec 2026 🔒
+- 🇬🇧 **Backup before update:** back up the data folder (`/data`). Source and session keys are then stored in `keys/`; rolling back to 0.7.5 requires that backup. Empty media lists no longer delete existing media. Request size limits, proxy information only from trusted proxies, and safe display of text in the detail view are included; the sync button also shows its spinning icon again.
+- 🇩🇪 **Backup vor dem Update:** den Datenordner (`/data`) sichern. Die Schlüssel für Quellen und Sitzungen liegen danach in `keys/`; ein Zurück auf 0.7.5 geht nur mit dieser Sicherung. Leere Medienlisten löschen keine bestehenden Medien mehr. Größengrenzen für Anfragen, Proxy-Angaben nur von vertrauenswürdigen Proxys und eine sichere Anzeige von Texten in der Detailansicht sind enthalten; der Sync-Knopf zeigt sein drehendes Symbol wieder.
+
 ## 0.7.5 · Dec 2026 🔒
 - 🇬🇧 **Security update (13 fixes):** Sessions revocable via server-side nonce (logout takes effect immediately), encryption key can be provided outside the database (`SMH_SECRET_KEY`/`SMH_SECRET_FILE`), SSRF protection for source URLs (internal addresses and non-HTTP schemes blocked), tag colours strictly validated, Plex token sent as a header instead of in the URL, Content Security Policy without `'unsafe-inline'` (all JavaScript externalised), Google Fonts self-hosted (no external requests), all frontend fetches check the response status, confirmation dialogs when deleting tags/rules.
 - 🇩🇪 **Sicherheitsupdate (13 Fixes):** Sitzungen sofort widerrufbar über serverseitige Nonce (Logout wirkt sofort), Verschlüsselungsschlüssel ausserhalb der Datenbank möglich (`SMH_SECRET_KEY`/`SMH_SECRET_FILE`), SSRF-Schutz für Quellen-Adressen (interne Adressen und Nicht-HTTP-Schemata blockiert), Tag-Farben strikt validiert, Plex-Token als Header statt in der URL, Content-Security-Policy ohne `'unsafe-inline'` (alles JavaScript ausgelagert), Google Fonts selbst gehostet (keine externen Abfragen), alle Frontend-Abrufe prüfen den Antwortstatus, Bestätigungsdialoge beim Löschen von Tags/Regeln.

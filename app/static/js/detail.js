@@ -44,11 +44,15 @@
     return '<span class="chip" style="border-color:' + esc(t.color) + ";color:" + esc(t.color) +
       '">' + ic + esc(t.name) + "</span>";
   }
-  function metaItem(k, v) {
+  function metaItem(k, v, trustedHtml) {
     if (v == null || v === "") { return ""; }
-    return '<div><div class="k">' + esc(k) + '</div><div class="v">' + v + "</div></div>";
+    return '<div><div class="k">' + esc(k) + '</div><div class="v">' + (trustedHtml ? v : esc(v)) + "</div></div>";
   }
-  function prefLang() { return window.__PRIMARY_LANG__ || "ger"; }
+  function configValue(name, fallback) {
+    var cfg = window.smhJson ? window.smhJson("data-config", {}) : {};
+    return cfg && cfg[name] != null ? cfg[name] : fallback;
+  }
+  function prefLang() { return configValue("primary_lang", "ger"); }
   function hasLang(list, pref) {
     var p = shortLang(pref);
     return (list || []).some(function (l) { return shortLang(l) === p; });
@@ -86,18 +90,18 @@
         pflag + " " + esc(T("cover.sub_abbr")) + "</span>"
     );
   }
-  function epDetailRow(k, v) {
+  function epDetailRow(k, v, trustedHtml) {
     if (v == null || v === "") { return ""; }
-    return '<div class="epd-row"><span class="epd-k">' + esc(k) + '</span><span class="epd-v">' + v + "</span></div>";
+    return '<div class="epd-row"><span class="epd-k">' + esc(k) + '</span><span class="epd-v">' + (trustedHtml ? v : esc(v)) + "</span></div>";
   }
   function epDetail(e) {
     var h = "";
     h += epDetailRow(T("detail.resolution"), (e.width && e.height) ? (e.width + " × " + e.height) :
-                     (e.resolution ? esc(e.resolution) : null));
-    h += epDetailRow(T("detail.hdr"), (e.hdr && e.hdr !== "SDR") ? esc(e.hdr) : null);
-    h += epDetailRow(T("detail.video_codec"), e.video_codec ? esc(e.video_codec) : null);
+                     (e.resolution ? e.resolution : null));
+    h += epDetailRow(T("detail.hdr"), (e.hdr && e.hdr !== "SDR") ? e.hdr : null);
+    h += epDetailRow(T("detail.video_codec"), e.video_codec ? e.video_codec : null);
     h += epDetailRow(T("detail.audio_langs"), langList(e.audio_langs) || null);
-    h += epDetailRow(T("detail.subtitles"), (e.subtitle_langs || []).length ? esc(langList(e.subtitle_langs)) : T("detail.none_f"));
+    h += epDetailRow(T("detail.subtitles"), (e.subtitle_langs || []).length ? langList(e.subtitle_langs) : T("detail.none_f"));
     h += epDetailRow(T("detail.size"), fmtSize(e.size_bytes));
     h += epDetailRow(T("detail.runtime"), e.runtime_min ? e.runtime_min + " " + T("detail.min") : null);
     h += e.path ? '<div class="epd-path mono">' + esc(e.path) + "</div>" : "";
@@ -170,7 +174,7 @@
 
   function renderDetail(d) {
     var i = d.item;
-    var fskOn = window.__FSK_ENABLED__ !== false;   // FSK-Feature (nur UI); Standard an
+    var fskOn = configValue("fsk_enabled", true) !== false;
     var poster = i.image_url
       ? '<img class="modal-poster" src="' + esc(i.image_url) + '" alt="" data-fallback>'
       : '<div class="modal-poster"></div>';
@@ -191,17 +195,17 @@
     meta += metaItem(T("detail.runtime"), i.runtime_min ? i.runtime_min + " " + T("detail.min") : null);
     meta += metaItem(T("detail.size"), fmtSize(i.size_bytes));
     meta += metaItem(T("detail.resolution"), (i.width && i.height) ? (i.width + " × " + i.height) :
-                     (i.resolution ? esc(i.resolution) : null));
-    meta += metaItem(T("detail.video_codec"), i.video_codec ? esc(i.video_codec) : null);
+                     (i.resolution ? i.resolution : null));
+    meta += metaItem(T("detail.video_codec"), i.video_codec ? i.video_codec : null);
     if (i.item_type === "Serie") {
-      meta += metaItem(T("detail.audio_langs"), covMeta(i.primary_audio_pct));
-      meta += metaItem(T("detail.subtitles"), covMeta(i.primary_sub_pct));
+      meta += metaItem(T("detail.audio_langs"), covMeta(i.primary_audio_pct), true);
+      meta += metaItem(T("detail.subtitles"), covMeta(i.primary_sub_pct), true);
     } else {
       meta += metaItem(T("detail.audio_langs"), langList(i.audio_langs) || null);
-      meta += metaItem(T("detail.subtitles"), (i.subtitle_langs || []).length ? esc(langList(i.subtitle_langs)) : T("detail.none_f"));
+      meta += metaItem(T("detail.subtitles"), (i.subtitle_langs || []).length ? langList(i.subtitle_langs) : T("detail.none_f"));
     }
-    meta += metaItem(T("detail.genres"), (i.genres || []).length ? esc(i.genres.join(", ")) : null);
-    meta += metaItem(T("detail.library"), i.library_name ? esc(i.library_name) : null);
+    meta += metaItem(T("detail.genres"), (i.genres || []).length ? i.genres.join(", ") : null);
+    meta += metaItem(T("detail.library"), i.library_name ? i.library_name : null);
     meta += metaItem(T("detail.score"), i.community_rating != null ? Number(i.community_rating).toFixed(1) : null);
     if (i.item_type === "Serie") {
       // Nenner = Soll der aufgeloesten Reihenfolge (Aired/DVD/Absolut), damit die
@@ -210,9 +214,9 @@
       var tgtE = d.order ? d.order.target_episodes : null;
       meta += metaItem(T("detail.seasons"), (i.have_seasons != null ? i.have_seasons : "?") + (tgtS ? " / " + tgtS : ""));
       meta += metaItem(T("detail.episodes"), (i.have_episodes != null ? i.have_episodes : "?") + (tgtE ? " / " + tgtE : ""));
-      meta += metaItem(T("detail.status"), i.status ? esc(i.status) : null);
+      meta += metaItem(T("detail.status"), i.status ? i.status : null);
     }
-    if (fskOn) { meta += metaItem(T("detail.fsk_suggestion"), i.fsk_suggested ? esc(i.fsk_suggested) : null); }
+    if (fskOn) { meta += metaItem(T("detail.fsk_suggestion"), i.fsk_suggested ? i.fsk_suggested : null); }
 
     var eps = "";
     if (d.episodes && d.episodes.length) {

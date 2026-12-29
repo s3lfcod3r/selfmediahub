@@ -1,8 +1,7 @@
 """Plex-Connector - liest Filme und Serien nur lesend über die Plex-API (JSON)."""
 import json
 
-import requests
-
+from ..services import http_guard
 from .base import Connector
 
 TIMEOUT = 60
@@ -39,7 +38,7 @@ class PlexConnector(Connector):
             "Accept": "application/json",
             "X-Plex-Token": self.token,
         }
-        resp = requests.get(
+        resp = http_guard.get(
             f"{self.base_url}{path}", params=params,
             headers=headers, timeout=TIMEOUT,
         )

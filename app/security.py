@@ -8,6 +8,7 @@ wenn die Anmeldung abgeschaltet ist (dort hilft das SameSite-Cookie nicht).
 """
 from urllib.parse import urlsplit
 
+from . import config
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, PlainTextResponse
 
@@ -60,16 +61,50 @@ def is_cross_site(request) -> bool:
         return False
     if origin == "null":
         return True
-    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or "")
+    peer = request.client.host if request.client else ""
+    trusted = peer in config.TRUSTED_PROXIES
+    forwarded = request.headers.get("x-forwarded-host") if trusted else None
+    host = (forwarded or request.headers.get("host") or "")
     host = host.split(",")[0].strip().lower()
     return urlsplit(origin).netloc.lower() != host
+
+
+class BodyTooLarge(Exception):
+    pass
+
+
+async def limit_body(request):
+    """Hartes Limit und vollstaendiges Body-Replay fuer die Route."""
+    length = request.headers.get("content-length")
+    if length and length.isdigit() and int(length) > MAX_BODY:
+        raise BodyTooLarge()
+    chunks = []
+    size = 0
+    async for chunk in request.stream():
+        size += len(chunk)
+        if size > MAX_BODY:
+            raise BodyTooLarge()
+        chunks.append(chunk)
+    body = b"".join(chunks)
+    request._body = body
+    sent = False
+
+    async def receive():
+        nonlocal sent
+        if sent:
+            return {"type": "http.disconnect"}
+        sent = True
+        return {"type": "http.request", "body": body, "more_body": False}
+
+    request._receive = receive
 
 
 class SecurityMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request, call_next):
         if request.method in _UNSAFE:
-            length = request.headers.get("content-length")
-            if length and length.isdigit() and int(length) > MAX_BODY:
+            try:
+                await limit_body(request)
+            except BodyTooLarge:
                 return PlainTextResponse("Anfrage zu gross", status_code=413)
             if is_cross_site(request):
                 return JSONResponse({"detail": "Fremde Herkunft abgelehnt"}, status_code=403)

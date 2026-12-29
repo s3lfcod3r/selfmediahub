@@ -14,7 +14,7 @@ from .. import db
 from ..connectors.emby import EmbyConnector
 from ..connectors.jellyfin import JellyfinConnector
 from ..connectors.plex import PlexConnector
-from . import crypto
+from . import crypto, url_guard
 
 # Nur Medienserver-Quellen: SMH ist eine Analyse-Schicht ueber einem Medienserver.
 # Lokaler Datei-Scan (identifizieren + ffprobe) waere ein eigener Scanner und wurde
@@ -52,8 +52,10 @@ def _validate_base_url(url: str) -> str:
     host = parsed.hostname or ""
     if not host:
         raise ValueError("Kein Host in der URL")
-    if _PRIVATE_IP_RE.match(host):
-        raise ValueError(f"Interne Adresse nicht erlaubt: {host}")
+    try:
+        url_guard.validate_url(url)
+    except url_guard.UnsafeURL as exc:
+        raise ValueError(str(exc)) from exc
     return url
 
 

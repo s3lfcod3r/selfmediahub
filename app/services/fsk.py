@@ -9,7 +9,7 @@ import json
 import requests
 
 from .. import config, db
-from . import ratings
+from . import http_guard, ratings
 
 VALID_RATINGS = ["DE-0", "DE-6", "DE-12", "DE-16", "DE-18",
                  "FSK-0", "FSK-6", "FSK-12", "FSK-16", "FSK-18"]
@@ -93,7 +93,7 @@ def _emby_admin_uid(base_url: str, headers: dict) -> str:
     """Admin-User-Id des Servers ermitteln und je base_url cachen."""
     if base_url in _admin_uid_by_url:
         return _admin_uid_by_url[base_url]
-    resp = requests.get(f"{base_url}/emby/Users", headers=headers, timeout=15)
+    resp = http_guard.get(f"{base_url}/emby/Users", headers=headers, timeout=15)
     resp.raise_for_status()  # sonst .json() auf einer Fehlerseite -> unvollstaendig/leer
     users = resp.json()
     uid = next((u["Id"] for u in users if u.get("Policy", {}).get("IsAdministrator")), None)
@@ -119,7 +119,7 @@ def write_emby(source_ref: int, source_id: str, rating: str) -> None:
     base_url = (src["base_url"] or "").rstrip("/")
     headers = {"X-Emby-Token": crypto.decrypt(src["secret"] or "")}
     uid = _emby_admin_uid(base_url, headers)
-    resp = requests.get(
+    resp = http_guard.get(
         f"{base_url}/emby/Users/{uid}/Items/{source_id}", headers=headers, timeout=15
     )
     resp.raise_for_status()  # 404/500 mit JSON-Koerper sonst als "volles" Item fortgeschrieben
@@ -138,7 +138,7 @@ def write_emby(source_ref: int, source_id: str, rating: str) -> None:
     if "OfficialRating" not in locked:
         locked.append("OfficialRating")
     full["LockedFields"] = locked
-    resp = requests.post(
+    resp = http_guard.post(
         f"{base_url}/emby/Items/{source_id}",
         headers={**headers, "Content-Type": "application/json"},
         data=json.dumps(full), timeout=30,

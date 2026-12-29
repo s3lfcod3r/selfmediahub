@@ -18,6 +18,7 @@ import time
 from datetime import datetime, timezone
 
 from .. import config, db
+from . import keystore
 
 _PBKDF2_ITER = 240_000
 _SESSION_MAX_AGE = 30 * 24 * 3600  # 30 Tage
@@ -151,11 +152,7 @@ def auth_active() -> bool:
 
 # -- Sitzung (signiertes Cookie) --------------------------------------------
 def _secret() -> bytes:
-    sec = db.get_meta("session_secret")
-    if not sec:
-        sec = secrets.token_hex(32)
-        db.set_meta("session_secret", sec)
-    return sec.encode("ascii")
+    return keystore.session_key()
 
 
 def rotate_session_secret() -> None:
@@ -164,7 +161,7 @@ def rotate_session_secret() -> None:
     Wird beim Passwortwechsel aufgerufen - ein abgegriffenes Cookie wuerde sonst
     trotz neuem Passwort bis zu 30 Tage weiter gelten. Zusaetzlich werden alle
     serverseitigen Sitzungen (Nonce-Zeilen) entfernt."""
-    db.set_meta("session_secret", secrets.token_hex(32))
+    keystore.rotate_session_key()
     revoke_all_sessions()
 
 
@@ -208,7 +205,12 @@ def verify_session(token: str) -> bool:
         _username, issued, nonce = parts
     except ValueError:
         return False
-    if _now_ts() - int(issued) > _SESSION_MAX_AGE:
+    try:
+        issued_ts = int(issued)
+    except (TypeError, ValueError):
+        return False
+    now = _now_ts()
+    if issued_ts > now + 300 or now - issued_ts > _SESSION_MAX_AGE:
         return False
     # Serverseitige Registrierung pruefen: Nonce muss in der DB stehen.
     if not session_nonce_exists(nonce):

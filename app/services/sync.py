@@ -134,7 +134,16 @@ def _sync_episodes(connectors: list, lang: str) -> None:
         for idx, s in enumerate(series, 1):
             _set(phase=i18n.t("sync.phase.episodes", lang).format(kind=conn.kind, idx=idx, total=total))
             try:
-                db.replace_episodes(s["id"], conn.fetch_episodes(s["source_id"]))
+                episodes = conn.fetch_episodes(s["source_id"])
+                if not episodes:
+                    existing = db.query("SELECT COUNT(*) FROM episodes WHERE item_id=?", (s["id"],))[0][0]
+                    if existing:
+                        logger.warning(
+                            "Leere Episodenliste (%s, series_id=%s); %d vorhandene Episoden bleiben erhalten",
+                            conn.kind, s["id"], existing,
+                        )
+                        continue
+                db.replace_episodes(s["id"], episodes)
             except Exception as exc:  # noqa: BLE001 - eine kaputte Serie stoppt den Rest nicht
                 logger.warning("Episoden-Abruf fehlgeschlagen (%s, series_id=%s): %s",
                                conn.kind, s["id"], exc)
@@ -161,6 +170,8 @@ def run_sync() -> dict:
                 r["source_id"]: dict(r)
                 for r in db.query("SELECT * FROM media_items WHERE source_ref=?", (conn.source_ref,))
             }
+            if existing and not items:
+                raise RuntimeError(f"Quelle {conn.source_name} lieferte leere Liste trotz vorhandenen Medien; Sync abgebrochen.")
             groups.append((conn, items, existing))
         except Exception as exc:  # noqa: BLE001 - kaputte Quelle stoppt Rest nicht
             logger.warning("Quelle konnte nicht gelesen werden (%s, %s): %s",

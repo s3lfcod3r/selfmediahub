@@ -6,7 +6,7 @@
 *Nur lesende Analyse-, Monitoring- &amp; Qualitätskontroll-Schicht für deine Mediathek — nie ein Medienserver, schreibt nie zurück.*
 
 [![Build](https://github.com/s3lfcod3r/selfmediahub/actions/workflows/docker-publish.yml/badge.svg)](https://github.com/s3lfcod3r/selfmediahub/actions/workflows/docker-publish.yml)
-![Version](https://img.shields.io/badge/version-0.7.4-33A78C)
+![Version](https://img.shields.io/badge/version-0.7.6-33A78C)
 ![License](https://img.shields.io/badge/license-All%20rights%20reserved-8A9CAA)
 ![Backend](https://img.shields.io/badge/backend-FastAPI-1F7763)
 ![Web](https://img.shields.io/badge/web-Jinja2%20%2B%20vanilla%20JS-43D3AD)
@@ -185,12 +185,13 @@ Base path `/api`, authentication via the session cookie of the web login (when l
 
 - **Read-only** towards all media servers; the only write path (FSK → Emby) is off unless `ALLOW_EMBY_WRITE=1`
 - Source credentials **Fernet-encrypted at rest**; login password hashed with **PBKDF2-HMAC-SHA256** (240,000 rounds)
+- Before updating, **back up the data folder** (`/data`). The source and session keys are then stored in **`keys/`**; rolling back to 0.7.5 requires that backup.
 - Signed `httpOnly` / `SameSite=Lax` session cookie; `Secure` automatically behind HTTPS or forced via `SMH_COOKIE_SECURE`
 - **Login throttling**: 5 failed attempts per IP → locked for 15 minutes; proxy headers only trusted from `SMH_TRUSTED_PROXIES`
 - `/api/health` reveals nothing without a session; error messages are neutral (details go to the log)
 - Page data embedded as escaped JSON (no XSS via media titles or file paths)
 - App runs **non-root**; dependencies and GitHub Actions **pinned** to fixed versions
-- **Deliberate trade-offs** (documented): the encryption key lives in the same database as the encrypted data (no manual key handling); `SMH_DISABLE_AUTH=1` switches the login off completely
+- **Key storage:** source and session keys are stored in `keys/`; `SMH_SECRET_FILE` and `SMH_SECRET_KEY` can provide them externally; `SMH_DISABLE_AUTH=1` switches the login off completely
 
 Security update history → [CHANGELOG.md](CHANGELOG.md) (entries marked 🔒).
 
@@ -402,7 +403,8 @@ Basispfad `/api`, Anmeldung über das Sitzungs-Cookie des Web-Logins (wenn der L
 - `/api/health` verrät ohne Sitzung nichts; Fehlermeldungen sind neutral (Einzelheiten stehen im Log)
 - Seitendaten als maskiertes JSON eingebettet (kein XSS über Medientitel oder Dateipfade)
 - App läuft **ohne Root**; Pakete und GitHub-Actions auf **feste Versionen** festgenagelt
-- **Bewusste Kompromisse** (dokumentiert): der Schlüssel liegt in derselben Datenbank wie die verschlüsselten Daten (kein manuelles Schlüssel-Handling); `SMH_DISABLE_AUTH=1` schaltet den Login komplett ab
+- **Schlüsselablage:** Quellen- und Sitzungs-Schlüssel liegen in `keys/`; `SMH_SECRET_FILE` und `SMH_SECRET_KEY` können sie extern bereitstellen; `SMH_DISABLE_AUTH=1` schaltet den Login komplett ab
+- **Vor dem Update den Datenordner sichern** (`/data`). Die Schlüssel liegen danach in **`keys/`**; ein Zurück auf 0.7.5 geht nur mit dieser Sicherung.
 
 Verlauf der Sicherheitsupdates → [CHANGELOG.md](CHANGELOG.md) (Einträge mit 🔒).
 

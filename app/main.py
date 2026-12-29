@@ -8,12 +8,13 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import JSONResponse, RedirectResponse
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from . import config, db
 from .routes import api, auth as auth_routes, health, pages
 from .security import SecurityMiddleware
 from .services import (
-    auth, completeness, episode_order, providers, scheduler, seasons, tvdb,
+    auth, completeness, episode_order, keystore, providers, scheduler, seasons, tvdb,
     updatecheck,
 )
 
@@ -43,6 +44,7 @@ _OPEN_PREFIXES = ("/static", "/api/health")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     db.init_db()
+    keystore.ensure_external_keys()
     providers.ensure_fixed_providers()  # feste Dienste TMDb/TheTVDB sicherstellen
     _log_tvdb_key()
     _recompute_derived()
@@ -122,6 +124,11 @@ def _gate(request, to: str):
 
 
 app.add_middleware(AuthMiddleware)
+# Die Proxy-Middleware kommt hinter den Herkunfts-Check: Dieser braucht die
+# tatsaechliche Proxy-Adresse, die Anmeldung die daraus abgeleitete Client-IP.
+if config.TRUSTED_PROXIES:
+    app.add_middleware(ProxyHeadersMiddleware,
+                       trusted_hosts=sorted(config.TRUSTED_PROXIES))
 # Zuletzt hinzugefuegt = aeusserste Schicht: Herkunfts-Check und Header greifen
 # auch fuer Login-/Setup-Seiten und die Weiterleitungen der Login-Wand.
 app.add_middleware(SecurityMiddleware)
@@ -140,18 +147,14 @@ def main() -> None:
 
     logger.info("%s läuft auf http://0.0.0.0:%s", config.APP_NAME, config.PORT)
     level = config.LOG_LEVEL.lower()
-    # Proxy-Header (X-Forwarded-For/-Proto) NUR auswerten, wenn ein Reverse Proxy
-    # ausdruecklich hinterlegt ist. uvicorn wuerde sie sonst von jeder lokalen
-    # Gegenstelle glauben und request.client.host damit ueberschreiben - die
-    # Anmelde-Bremse zaehlte dann auf eine Adresse, die der Aufrufer selbst
-    # bestimmt, und waere mit einem Header pro Versuch ausgehebelt.
+    # Uvicorn selbst deaktiviert: Die interne Proxy-Middleware steht hinter
+    # dem Herkunfts-Check und wertet Header nur fuer vertrauenswuerdige Proxys aus.
     trusted = sorted(config.TRUSTED_PROXIES)
     if trusted:
         logger.info("Vertraue Proxy-Headern von: %s", ", ".join(trusted))
     uvicorn.run(app, host="0.0.0.0", port=config.PORT,
                 log_level=level if level in _UVICORN_LEVELS else "info",
-                proxy_headers=bool(trusted),
-                forwarded_allow_ips=",".join(trusted) if trusted else "")
+                proxy_headers=False)
 
 
 if __name__ == "__main__":

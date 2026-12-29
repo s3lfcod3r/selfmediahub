@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import requests
 
+from ..services import http_guard
 from .base import Connector
 
 # Sperr-Status je Item einzeln lesen: der Listen-Endpoint liefert LockedFields/
@@ -109,7 +110,7 @@ class EmbyConnector(Connector):
         return {"X-Emby-Token": self.api_key}
 
     def _get(self, path: str, params: dict = None):
-        resp = requests.get(
+        resp = http_guard.get(
             f"{self.base_url}{self.prefix}{path}",
             headers=self._headers(), params=params, timeout=TIMEOUT,
         )
@@ -266,7 +267,7 @@ class EmbyConnector(Connector):
 
         def _one(sid):
             try:
-                resp = requests.get(f"{base}{sid}", headers=headers, timeout=TIMEOUT)
+                resp = http_guard.get(f"{base}{sid}", headers=headers, timeout=TIMEOUT)
                 resp.raise_for_status()
                 return sid, _rating_locked(resp.json())
             except (requests.RequestException, ValueError):

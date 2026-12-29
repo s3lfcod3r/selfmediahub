@@ -20,6 +20,7 @@ import logging
 from cryptography.fernet import Fernet, InvalidToken
 
 from .. import config, db
+from . import keystore
 
 logger = logging.getLogger("selfmediahub.crypto")
 
@@ -54,6 +55,10 @@ def _valid_key(key: str) -> bool:
 
 
 def _fernet() -> Fernet:
+    return Fernet(keystore.sources_key().encode("ascii"))
+
+
+def _fernet_legacy() -> Fernet:
     key = _key_from_external()
     if key and not _valid_key(key):
         #ENV-Wert ist kein gueltiger Fernet-Schluessel (Verwechslung/Vertippfung).

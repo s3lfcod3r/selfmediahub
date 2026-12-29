@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse, Response
 from .. import config, db
 from . import auth as auth_routes
 from ..services import (
-    auth, completeness, coverage, episode_order, fsk,
+    auth, completeness, coverage, episode_order, fsk, http_guard, url_guard,
     providers as providers_service, queries, rules,
     seasons, settings as settings_service, sources as sources_service,
     sync as sync_service, tags, tmdb, updatecheck,
@@ -70,7 +70,7 @@ def api_image(item_id: int):
         raise HTTPException(status_code=404, detail="Kein Bild")
     headers = sources_service.auth_headers_for(rows[0]["source_ref"], url)
     try:
-        with requests.get(url, headers=headers, timeout=_IMAGE_TIMEOUT,
+        with http_guard.get(url, headers=headers, timeout=_IMAGE_TIMEOUT,
                           allow_redirects=False, stream=True) as resp:
             ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
             if resp.status_code != 200 or ctype not in _IMAGE_TYPES:
@@ -81,7 +81,7 @@ def api_image(item_id: int):
                 if size > _IMAGE_MAX:
                     raise HTTPException(status_code=502, detail="Bild zu gross")
                 chunks.append(chunk)
-    except requests.RequestException:
+    except (requests.RequestException, url_guard.UnsafeURL):
         raise HTTPException(status_code=502, detail="Bild konnte nicht geladen werden")
     return Response(
         content=b"".join(chunks),

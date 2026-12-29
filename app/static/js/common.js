@@ -57,9 +57,13 @@
   }
 
   var pollTimer;
-  function setLabel(txt) {
+  var SPINNER = '<span class="spin" style="display:inline-block">&#8635;</span> ';
+  function setLabel(txt, showSpinner) {
     var label = document.getElementById("syncLabel");
-    if (label) { label.innerHTML = txt; }
+    if (!label) { return; }
+    label.textContent = "";
+    if (showSpinner) { label.innerHTML = SPINNER; }
+    label.appendChild(document.createTextNode(txt));
   }
   function stopSync(resetText) {
     clearInterval(pollTimer);
@@ -68,11 +72,10 @@
     setLabel(resetText || T("topbar.sync"));
   }
   function phaseText(s) {
-    var spin = '<span class="spin" style="display:inline-block">&#8635;</span> ';
     if (s.total && String(s.phase).indexOf("TMDb") !== -1) {
-      return spin + T("sync.matching").replace("{n}", s.processed).replace("{total}", s.total);
+      return T("sync.matching").replace("{n}", s.processed).replace("{total}", s.total);
     }
-    return spin + (s.phase || T("sync.reading"));
+    return s.phase || T("sync.reading");
   }
   function poll() {
     window.smhApi("/api/sync/status").then(function (s) {
@@ -84,13 +87,13 @@
         setTimeout(function () { location.reload(); }, 900);
         return;
       }
-      setLabel(phaseText(s));
+      setLabel(phaseText(s), true);
     }).catch(function () { /* transienter Fehler - weiter pollen */ });
   }
   function doSync() {
     var btn = document.getElementById("syncBtn");
     btn.disabled = true;
-    setLabel('<span class="spin" style="display:inline-block">&#8635;</span> ' + T("sync.starting"));
+    setLabel(T("sync.starting"), true);
     window.smhApi("/api/sync", { method: "POST" })
       .then(function () {
         clearInterval(pollTimer);
